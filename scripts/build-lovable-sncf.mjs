@@ -46,8 +46,30 @@ const HERO_SNCF_MEDIA = [
   './sncf-media/hero-sncf-15.webp',
   './sncf-media/hero-sncf-16.jpg',
 ];
+const HERO_SNCF_CREDITS = [
+  'Source : emploi.sncf.com · Relation clients en gare',
+  'Source : emploi.sncf.com · Ingénieure & mixité',
+  'Source : emploi.sncf.com · Ingénierie & cadres',
+  'Source : emploi.sncf.com · Gestion des circulations',
+  'Source : emploi.sncf.com · Maintenance mécanique',
+  'Source : emploi.sncf.com · SI & Data',
+  'Source : emploi.sncf.com · Fret ferroviaire',
+  'Source : emploi.sncf.com · Service commercial à bord',
+  'Source : emploi.sncf.com · Télécoms & Fibre optique',
+  'Source : emploi.sncf.com · Fonctions supports',
+  'Source : emploi.sncf.com · Alternance et stage',
+  'Source : emploi.sncf.com · Conception, études & méthodes',
+  'Source : sncf-voyageurs.com · TER',
+  'Source : sncf-voyageurs.com · Mass Transit',
+  'Source : sncf-voyageurs.com · Matériel roulant',
+  'Source : keolis.com · Mobilité partagée',
+];
 const BENEFITS_SNCF_MEDIA = './sncf-media/benefits-sncf.jpg';
+const BENEFITS_SNCF_CREDIT = 'Source : emploi.sncf.com · Énergie & Signalisation';
 const TEAM_SNCF_MEDIA = './sncf-media/team-sncf.webp';
+const TEAM_SNCF_CREDIT = 'Source : emploi.sncf.com · Nos ambassadeurs SNCF';
+const VIDEO_SNCF_CREDIT = 'Source : YouTube · Groupe SNCF (@sncf)';
+const CULTURE_CREDIT = 'Illustration : lovable.dev/careers';
 
 function decodeHtmlAttr(str) {
   return str
@@ -393,31 +415,44 @@ function main() {
   if (heroCardIndex !== 16) {
     throw new Error(`[build-lovable-sncf] Expected 16 hero cards, found ${heroCardIndex}`);
   }
-  // Replace all 16 Lovable hero photos with real SNCF/Keolis photos and eagerly load them
+  // Replace all 16 Lovable hero photos with real SNCF/Keolis photos, eager load, and hover source credit
   for (let i = 1; i <= 16; i += 1) {
+    const credit = HERO_SNCF_CREDITS[i - 1];
     html = assertReplace(
       html,
-      `src="/lovable-media/assets.lovable.dev/content/careers/hero/careers-hero-${i}.jpg" draggable="false" alt="" class="absolute inset-0 h-full w-full object-cover" loading="lazy"`,
-      `src="${HERO_SNCF_MEDIA[i - 1]}" draggable="false" alt="" class="absolute inset-0 h-full w-full object-cover" loading="eager"`,
+      new RegExp(
+        `<img src="/lovable-media/assets\\.lovable\\.dev/content/careers/hero/careers-hero-${i}\\.jpg" draggable="false" alt="" class="absolute inset-0 h-full w-full object-cover" loading="lazy"([^>]*?)/>`,
+      ),
+      `<img src="${HERO_SNCF_MEDIA[i - 1]}" draggable="false" alt="${credit}" class="absolute inset-0 h-full w-full object-cover" loading="eager"$1/><span class="sncf-photo-credit sncf-photo-credit-compact">${credit}</span>`,
       `hero sncf photo ${i}`,
     );
   }
 
-  // Replace Benefits portrait 2:3 photo with real SNCF railway technician portrait
+  // Replace Benefits portrait 2:3 photo with real SNCF railway technician portrait + hover source credit
   html = assertReplace(
     html,
-    'src="/lovable-media/assets.lovable.dev/content/careers/benefits-walk.webp" alt="" class="absolute inset-0 h-full w-full object-cover" loading="lazy"',
-    `src="${BENEFITS_SNCF_MEDIA}" alt="Technicien SNCF en intervention sur un signal lumineux ferroviaire" class="absolute inset-0 h-full w-full object-cover" loading="eager"`,
+    /<div class="rounded-5 relative aspect-square overflow-hidden md:aspect-\[2\/3\]"><img src="\/lovable-media\/assets\.lovable\.dev\/content\/careers\/benefits-walk\.webp" alt="" class="absolute inset-0 h-full w-full object-cover" loading="lazy"([^>]*?)\/><\/div>/,
+    `<div class="rounded-5 relative aspect-square overflow-hidden md:aspect-[2/3] sncf-photo-credit-wrap"><img src="${BENEFITS_SNCF_MEDIA}" alt="Technicien SNCF en intervention sur un signal lumineux ferroviaire" class="absolute inset-0 h-full w-full object-cover" loading="eager"$1/><span class="sncf-photo-credit">${BENEFITS_SNCF_CREDIT}</span></div>`,
     'benefits sncf photo',
   );
 
-  // Replace bottom Team photo with real SNCF Ambassadeurs group photo
+  // Replace bottom Team photo with real SNCF Ambassadeurs group photo wrapped with hover source credit
   html = assertReplace(
     html,
-    'src="/lovable-media/assets.lovable.dev/content/careers/team-2026.webp" width="2688" height="1431"',
-    `src="${TEAM_SNCF_MEDIA}" width="1920" height="1080"`,
+    /<img src="\/lovable-media\/assets\.lovable\.dev\/content\/careers\/team-2026\.webp" width="2688" height="1431"([^>]*?)\/>/,
+    `<div class="relative overflow-hidden rounded-6 sncf-photo-credit-wrap"><img src="${TEAM_SNCF_MEDIA}" width="1920" height="1080"$1/><span class="sncf-photo-credit">${TEAM_SNCF_CREDIT}</span></div>`,
     'team sncf photo',
   );
+
+  // Add subtle hover credit on the 3 Culture illustration panels
+  for (const artName of ['driver-not-passenger-2.png', 'care-deeply-2x.png', 'legacy-2.png']) {
+    html = assertReplace(
+      html,
+      new RegExp(`(<img src="/lovable-media/storage\\.googleapis\\.com/lovable-assets/careers/${artName.replace('.', '\\.')}"[^>]*?/>)`),
+      `$1<span class="sncf-photo-credit">${CULTURE_CREDIT}</span>`,
+      `culture credit ${artName}`,
+    );
+  }
 
   for (const imgName of [
     'driver-not-passenger-2.png',
@@ -550,6 +585,7 @@ function main() {
       '<div class="sncf-video-overlay" data-sncf-video-overlay="">' +
       '<div class="sncf-video-scrim" aria-hidden="true"></div>' +
       '<span class="sncf-video-badge"><span class="sncf-video-badge-dot" aria-hidden="true"></span><span>Cap sur la jeunesse !</span></span>' +
+      `<span class="sncf-photo-credit sncf-photo-credit-top-right">${VIDEO_SNCF_CREDIT}</span>` +
       '<div class="sncf-video-bar">' +
       '<button type="button" class="sncf-video-play-btn" data-sncf-video-play="" aria-label="Regarder la vidéo de Jean Castex (3 minutes 14)">' +
       '<svg class="sncf-video-play-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.25 3.15a.8.8 0 0 1 1.2-.69l8.1 4.85a.8.8 0 0 1 0 1.38l-8.1 4.85a.8.8 0 0 1-1.2-.69V3.15Z" fill="currentColor"/></svg>' +
