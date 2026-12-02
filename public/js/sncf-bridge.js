@@ -1,8 +1,8 @@
-import { createSncfGlobe } from './globe-3d.js?v=lovable3d4';
+import { createSncfGlobe } from './globe-3d.js?v=world3d5';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const TOP_REGIONS_IN_OFFICES = 5;
-const TOP_REGIONS_IN_SIDEBAR = 6;
+const TOP_REGIONS_IN_OFFICES = 3;
+const TOP_REGIONS_IN_SIDEBAR = 4;
 const GROUP_COLLAPSE_THRESHOLD = 15;
 const GROUP_PREVIEW_COUNT = 12;
 
@@ -59,8 +59,8 @@ const state = {
   isRefreshing: false,
   activeJobId: null,
   drawerOpener: null,
-  statsTargetOffers: 599,
-  statsTargetRegions: 13,
+  statsTargetOffers: 790,
+  statsTargetCountries: 8,
   statsVisible: false,
   statsAnimated: false,
 };
@@ -87,6 +87,7 @@ const dom = {
   globeChips: document.querySelector('[data-sncf-globe-chips]'),
   globeDrag: document.querySelector('[data-sncf-globe-drag]'),
   globeRecenter: document.querySelector('[data-sncf-globe-recenter]'),
+  globeZoneBtns: Array.from(document.querySelectorAll('[data-sncf-globe-zone]')),
 
   videoCard: document.querySelector('[data-sncf-video-card]'),
   videoPreviewSlot: document.querySelector('[data-sncf-video-preview]'),
@@ -120,7 +121,9 @@ const dom = {
 
   statsSection: document.querySelector('[data-sncf-stats]'),
   statOffers: document.querySelector('[data-sncf-stat-offers]'),
-  statRegions: document.querySelector('[data-sncf-stat-regions]'),
+  statCountries:
+    document.querySelector('[data-sncf-stat-countries]') ||
+    document.querySelector('[data-sncf-stat-regions]'),
 
   drawerBackdrop: document.querySelector('[data-sncf-drawer-backdrop]'),
   drawer: document.querySelector('[data-sncf-drawer]'),
@@ -148,6 +151,19 @@ function normalizeText(value) {
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function toSlug(value) {
+  return normalizeText(value)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function isKeolisOffer(offer) {
+  if (!offer) {
+    return false;
+  }
+  return offer.source === 'keolis' || /^keolis\b/i.test(offer.companyLabel || offer.company || '');
 }
 
 function safeHttpsUrl(rawUrl, fallback = 'https://emploi.sncf.com') {
@@ -540,6 +556,14 @@ function initGlobe3D() {
     return;
   }
 
+  const syncZonePills = (activeZone) => {
+    for (const btn of dom.globeZoneBtns) {
+      const isCurrent = btn.dataset.sncfGlobeZone === activeZone;
+      btn.classList.toggle('is-active', isCurrent);
+      btn.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
+    }
+  };
+
   globeController = createSncfGlobe({
     rootEl: dom.globeRoot,
     canvasEl: dom.globeCanvas,
@@ -547,9 +571,10 @@ function initGlobe3D() {
     chipsEl: dom.globeChips,
     dragEl: dom.globeDrag,
     recenterBtn: dom.globeRecenter,
+    onZoneChange: syncZonePills,
     onSelectHub: (hub) => {
       if (hub.isInternational) {
-        state.selectedRegion = 'international';
+        state.selectedRegion = hub.intlSlug || 'international';
       } else {
         state.selectedRegion = hub.regionSlug || '';
       }
@@ -558,6 +583,14 @@ function initGlobe3D() {
       scrollToOpenRoles();
     },
   });
+
+  for (const btn of dom.globeZoneBtns) {
+    btn.addEventListener('click', () => {
+      const zone = btn.dataset.sncfGlobeZone || 'europe';
+      syncZonePills(zone);
+      globeController?.focusZone(zone);
+    });
+  }
 }
 
 // --------------------------------------------------------------------------
@@ -768,14 +801,14 @@ function triggerStatsCounters() {
     if (dom.statOffers) {
       dom.statOffers.textContent = formatNumber(state.statsTargetOffers);
     }
-    if (dom.statRegions) {
-      dom.statRegions.textContent = formatNumber(state.statsTargetRegions);
+    if (dom.statCountries) {
+      dom.statCountries.textContent = formatNumber(state.statsTargetCountries);
     }
     return;
   }
   state.statsAnimated = true;
   animateCounterValue(dom.statOffers, state.statsTargetOffers, 1200);
-  animateCounterValue(dom.statRegions, state.statsTargetRegions, 1050);
+  animateCounterValue(dom.statCountries, state.statsTargetCountries, 1050);
 }
 
 function initAnimatedStats() {
@@ -794,8 +827,8 @@ function initAnimatedStats() {
     if (dom.statOffers) {
       dom.statOffers.textContent = '0';
     }
-    if (dom.statRegions) {
-      dom.statRegions.textContent = '0';
+    if (dom.statCountries) {
+      dom.statCountries.textContent = '0';
     }
   }
 
@@ -1181,7 +1214,7 @@ function matchesQuery(job, queryTerms) {
     ? job.internationalDestinations.join(' ')
     : '';
   const haystack = normalizeText(
-    `${job.title} ${job.city} ${job.location} ${job.region} ${job.companyLabel} ${job.sector} ${job.sectorShort} ${job.job} ${job.contract} ${job.entity} ${intlText} ${job.isInternational ? 'international transfrontalier' : ''}`,
+    `${job.title} ${job.city} ${job.location} ${job.region} ${job.country || ''} ${job.companyLabel} ${job.sector} ${job.sectorShort} ${job.job} ${job.contract} ${job.entity} ${job.source || ''} ${job.summary || ''} ${intlText} ${job.isInternational ? 'international transfrontalier keolis' : ''}`,
   );
   for (const term of queryTerms) {
     if (!haystack.includes(term)) {
@@ -1191,20 +1224,84 @@ function matchesQuery(job, queryTerms) {
   return true;
 }
 
+function getJobDestinationSlugs(job) {
+  const slugs = new Set();
+  if (job.regionSlug) {
+    slugs.add(job.regionSlug);
+  }
+  if (job.country) {
+    const countrySlug = toSlug(job.country);
+    if (countrySlug) {
+      slugs.add(countrySlug);
+    }
+  }
+  if (Array.isArray(job.internationalDestinations)) {
+    for (const dest of job.internationalDestinations) {
+      const s = toSlug(dest);
+      if (s) {
+        slugs.add(s);
+      }
+    }
+  }
+  return slugs;
+}
+
+function jobMatchesRegionFilter(job, regionFilter) {
+  if (!regionFilter) {
+    return true;
+  }
+  if (regionFilter === 'international') {
+    return Boolean(job.isInternational);
+  }
+  if (regionFilter === 'amerique-du-nord') {
+    const slugs = getJobDestinationSlugs(job);
+    return slugs.has('etats-unis') || slugs.has('canada');
+  }
+  if (job.regionSlug === regionFilter) {
+    return true;
+  }
+  if (job.country && toSlug(job.country) === regionFilter) {
+    return true;
+  }
+  if (Array.isArray(job.internationalDestinations)) {
+    for (const dest of job.internationalDestinations) {
+      if (toSlug(dest) === regionFilter) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function getRegionFilterLabel(slug) {
+  if (!slug) {
+    return 'Toutes';
+  }
+  if (slug === 'international') {
+    return 'International';
+  }
+  if (slug === 'amerique-du-nord') {
+    return 'États-Unis & Canada';
+  }
+  const intlFound = (state.facets.internationalDestinations || []).find((d) => d.slug === slug);
+  if (intlFound) {
+    return intlFound.label;
+  }
+  const regionFound = (state.facets.regions || []).find((r) => r.slug === slug);
+  if (regionFound) {
+    return regionFound.label;
+  }
+  return slug;
+}
+
 function getFilteredJobs({ ignoreContract = false, ignoreRegion = false } = {}) {
   const queryTerms = state.query ? normalizeText(state.query).split(' ').filter(Boolean) : [];
   return state.allJobs.filter((job) => {
     if (!ignoreContract && state.selectedContract && job.contractSlug !== state.selectedContract) {
       return false;
     }
-    if (!ignoreRegion && state.selectedRegion) {
-      if (state.selectedRegion === 'international') {
-        if (!job.isInternational) {
-          return false;
-        }
-      } else if (job.regionSlug !== state.selectedRegion) {
-        return false;
-      }
+    if (!ignoreRegion && state.selectedRegion && !jobMatchesRegionFilter(job, state.selectedRegion)) {
+      return false;
     }
     return matchesQuery(job, queryTerms);
   });
@@ -1273,29 +1370,41 @@ function syncStaticModeUi() {
 
 function updateGlobalLiveCounters() {
   const total = state.allJobs.length;
-  const regionCount = state.facets.regions.length;
+  const activeCountrySlugs = new Set(['france']);
+  for (const dest of state.facets.internationalDestinations || []) {
+    if (
+      dest &&
+      dest.count > 0 &&
+      dest.slug &&
+      dest.slug !== 'international' &&
+      dest.slug !== 'outre-mer'
+    ) {
+      activeCountrySlugs.add(dest.slug);
+    }
+  }
 
   state.statsTargetOffers = total;
-  if (regionCount > 0) {
-    state.statsTargetRegions = regionCount;
-  }
+  state.statsTargetCountries = activeCountrySlugs.size;
 
   if (state.statsVisible) {
     if (dom.statOffers) {
       dom.statOffers.textContent = formatNumber(state.statsTargetOffers);
     }
-    if (dom.statRegions) {
-      dom.statRegions.textContent = formatNumber(state.statsTargetRegions);
+    if (dom.statCountries) {
+      dom.statCountries.textContent = formatNumber(state.statsTargetCountries);
     }
   }
 
   const updatedAt = formatTime(state.meta?.fetchedAt);
   if (state.isStaticMode) {
     const suffix = updatedAt ? ` • synchro auto à ${updatedAt}` : '';
-    setLiveStatus('ok', `Offres emploi.sncf.com • ${formatNumber(total)} postes${suffix}`);
+    setLiveStatus('ok', `Offres emploi.sncf.com & Keolis • ${formatNumber(total)} postes${suffix}`);
   } else {
     const suffix = updatedAt ? ` • mis à jour à ${updatedAt}` : '';
-    setLiveStatus('ok', `Connecté à emploi.sncf.com • ${formatNumber(total)} offres en direct${suffix}`);
+    setLiveStatus(
+      'ok',
+      `Offres emploi.sncf.com & Keolis • ${formatNumber(total)} postes en direct${suffix}`,
+    );
   }
 }
 
@@ -1306,11 +1415,25 @@ function renderOfficesTopRegions() {
   }
   clearNode(list);
 
-  const regions = state.facets.regions.slice(0, TOP_REGIONS_IN_OFFICES);
+  const intlDests = Array.isArray(state.facets.internationalDestinations)
+    ? state.facets.internationalDestinations
+    : [];
+  const intlBySlug = new Map(intlDests.map((d) => [d.slug, d]));
   const intlCount = Number(state.facets.internationalCount) || 0;
 
+  const auDest = intlBySlug.get('australie');
+  const usDest = intlBySlug.get('etats-unis');
+  const caDest = intlBySlug.get('canada');
+  const hasKeolisPoles = Boolean(
+    (auDest && auDest.count > 0) ||
+      (usDest && usDest.count > 0) ||
+      (caDest && caDest.count > 0),
+  );
+
+  const regions = state.facets.regions.slice(0, hasKeolisPoles ? TOP_REGIONS_IN_OFFICES : 5);
+
   if (regions.length === 0 && intlCount === 0) {
-    const li = el('li', 'py-2 text-sm text-marketing-muted-foreground', 'Aucune région disponible.');
+    const li = el('li', 'py-2 text-sm text-marketing-muted-foreground', 'Aucune implantation disponible.');
     list.append(li);
     return;
   }
@@ -1369,10 +1492,41 @@ function renderOfficesTopRegions() {
     appendOfficeRow({ slug: region.slug, label: region.label, count: region.count });
   }
 
+  if (auDest && auDest.count > 0) {
+    appendOfficeRow({
+      slug: 'australie',
+      label: 'Australie · Keolis',
+      count: auDest.count,
+      isInternational: true,
+    });
+  }
+
+  const naCount = (usDest?.count || 0) + (caDest?.count || 0);
+  if (naCount > 0) {
+    const naSlug =
+      usDest?.count > 0 && caDest?.count > 0
+        ? 'amerique-du-nord'
+        : usDest?.count > 0
+          ? 'etats-unis'
+          : 'canada';
+    const naLabel =
+      usDest?.count > 0 && caDest?.count > 0
+        ? 'États-Unis & Canada · Keolis'
+        : usDest?.count > 0
+          ? 'États-Unis · Keolis'
+          : 'Canada · Keolis';
+    appendOfficeRow({
+      slug: naSlug,
+      label: naLabel,
+      count: naCount,
+      isInternational: true,
+    });
+  }
+
   if (intlCount > 0) {
     appendOfficeRow({
       slug: 'international',
-      label: 'International & Transfrontalier',
+      label: 'International (tous pays)',
       count: intlCount,
       isInternational: true,
     });
@@ -1457,14 +1611,29 @@ function renderRegionChips() {
   const jobsIgnoringRegion = getFilteredJobs({ ignoreRegion: true });
   const counts = new Map();
   let intlFilteredCount = 0;
+  let northAmericaCount = 0;
+
   for (const job of jobsIgnoringRegion) {
-    counts.set(job.regionSlug, (counts.get(job.regionSlug) || 0) + 1);
+    const destSlugs = getJobDestinationSlugs(job);
+    for (const s of destSlugs) {
+      counts.set(s, (counts.get(s) || 0) + 1);
+    }
+    if (destSlugs.has('etats-unis') || destSlugs.has('canada')) {
+      northAmericaCount += 1;
+    }
     if (job.isInternational) {
       intlFilteredCount += 1;
     }
   }
 
+  const selectRegion = (val) => {
+    state.selectedRegion = val;
+    renderOpenRoles();
+  };
+
   const frag = document.createDocumentFragment();
+  const renderedSlugs = new Set(['']);
+
   frag.append(
     createChipRadio({
       name: 'sncf-region',
@@ -1473,14 +1642,12 @@ function renderRegionChips() {
       count: jobsIgnoringRegion.length,
       checked: state.selectedRegion === '',
       disabled: false,
-      onChange: (val) => {
-        state.selectedRegion = val;
-        renderOpenRoles();
-      },
+      onChange: selectRegion,
     }),
   );
 
   if (Number(state.facets.internationalCount) > 0) {
+    renderedSlugs.add('international');
     frag.append(
       createChipRadio({
         name: 'sncf-region',
@@ -1489,15 +1656,86 @@ function renderRegionChips() {
         count: intlFilteredCount,
         checked: state.selectedRegion === 'international',
         disabled: intlFilteredCount === 0 && state.selectedRegion !== 'international',
-        onChange: (val) => {
-          state.selectedRegion = val;
-          renderOpenRoles();
-        },
+        onChange: selectRegion,
       }),
     );
   }
 
-  const allRegions = state.facets.regions;
+  const allIntlDests = (state.facets.internationalDestinations || []).filter(
+    (d) => d && d.slug && d.slug !== 'international' && d.count > 0,
+  );
+  const australiaDest = allIntlDests.find((d) => d.slug === 'australie');
+
+  if (australiaDest) {
+    renderedSlugs.add('australie');
+    const c = counts.get('australie') || 0;
+    frag.append(
+      createChipRadio({
+        name: 'sncf-region',
+        value: 'australie',
+        label: australiaDest.label || 'Australie',
+        count: c,
+        checked: state.selectedRegion === 'australie',
+        disabled: c === 0 && state.selectedRegion !== 'australie',
+        onChange: selectRegion,
+      }),
+    );
+  }
+
+  if (state.selectedRegion === 'amerique-du-nord') {
+    renderedSlugs.add('amerique-du-nord');
+    frag.append(
+      createChipRadio({
+        name: 'sncf-region',
+        value: 'amerique-du-nord',
+        label: 'États-Unis & Canada',
+        count: northAmericaCount,
+        checked: true,
+        disabled: false,
+        onChange: selectRegion,
+      }),
+    );
+  }
+
+  if (state.showAllRegions) {
+    for (const dest of allIntlDests) {
+      if (renderedSlugs.has(dest.slug)) {
+        continue;
+      }
+      renderedSlugs.add(dest.slug);
+      const c = counts.get(dest.slug) || 0;
+      frag.append(
+        createChipRadio({
+          name: 'sncf-region',
+          value: dest.slug,
+          label: dest.label,
+          count: c,
+          checked: state.selectedRegion === dest.slug,
+          disabled: c === 0 && state.selectedRegion !== dest.slug,
+          onChange: selectRegion,
+        }),
+      );
+    }
+  } else if (state.selectedRegion && !renderedSlugs.has(state.selectedRegion)) {
+    const selectedIntl = allIntlDests.find((d) => d.slug === state.selectedRegion);
+    if (selectedIntl) {
+      renderedSlugs.add(selectedIntl.slug);
+      const c = counts.get(selectedIntl.slug) || 0;
+      frag.append(
+        createChipRadio({
+          name: 'sncf-region',
+          value: selectedIntl.slug,
+          label: selectedIntl.label,
+          count: c,
+          checked: true,
+          disabled: false,
+          onChange: selectRegion,
+        }),
+      );
+    }
+  }
+
+  const allRegions = state.facets.regions || [];
   let visibleRegions = state.showAllRegions
     ? allRegions
     : allRegions.slice(0, TOP_REGIONS_IN_SIDEBAR);
@@ -1505,7 +1743,7 @@ function renderRegionChips() {
   if (
     !state.showAllRegions &&
     state.selectedRegion &&
-    state.selectedRegion !== 'international' &&
+    !renderedSlugs.has(state.selectedRegion) &&
     !visibleRegions.some((r) => r.slug === state.selectedRegion)
   ) {
     const selectedObj = allRegions.find((r) => r.slug === state.selectedRegion);
@@ -1515,6 +1753,10 @@ function renderRegionChips() {
   }
 
   for (const region of visibleRegions) {
+    if (renderedSlugs.has(region.slug)) {
+      continue;
+    }
+    renderedSlugs.add(region.slug);
     const c = counts.get(region.slug) || 0;
     frag.append(
       createChipRadio({
@@ -1524,19 +1766,20 @@ function renderRegionChips() {
         count: c,
         checked: state.selectedRegion === region.slug,
         disabled: c === 0 && state.selectedRegion !== region.slug,
-        onChange: (val) => {
-          state.selectedRegion = val;
-          renderOpenRoles();
-        },
+        onChange: selectRegion,
       }),
     );
   }
 
-  if (allRegions.length > TOP_REGIONS_IN_SIDEBAR) {
+  const hiddenExtraCount =
+    Math.max(0, allRegions.length - TOP_REGIONS_IN_SIDEBAR) +
+    allIntlDests.filter((d) => d.slug !== 'australie').length;
+
+  if (hiddenExtraCount > 0) {
     const toggleBtn = el(
       'button',
       'sncf-more-regions-btn',
-      state.showAllRegions ? 'Réduire' : `+ Toutes les régions (${allRegions.length})`,
+      state.showAllRegions ? 'Réduire' : '+ Toutes les régions & pays',
     );
     toggleBtn.type = 'button';
     toggleBtn.addEventListener('click', () => {
@@ -1684,13 +1927,16 @@ function buildRoleRow(job) {
 
   if (job.isInternational) {
     const destLabel =
-      Array.isArray(job.internationalDestinations) && job.internationalDestinations.length > 0
+      job.country ||
+      (Array.isArray(job.internationalDestinations) && job.internationalDestinations.length > 0
         ? job.internationalDestinations[0]
-        : 'International';
-    const intlBadge = el('span', `${ROLE_BADGE_CLASS} sncf-badge-intl`);
-    const srSep = el('span', 'sr-only', ', ');
-    intlBadge.append(srSep, document.createTextNode(destLabel));
-    badges.append(intlBadge);
+        : 'International');
+    if (!job.city || normalizeText(destLabel) !== normalizeText(job.city)) {
+      const intlBadge = el('span', `${ROLE_BADGE_CLASS} sncf-badge-intl`);
+      const srSep = el('span', 'sr-only', ', ');
+      intlBadge.append(srSep, document.createTextNode(destLabel));
+      badges.append(intlBadge);
+    }
   }
 
   if (job.companyLabel && job.companyLabel !== 'SNCF') {
@@ -1741,12 +1987,7 @@ function renderRolesGroups(filteredJobs, groups) {
         parts.push(`Contrat : ${found ? found.label : state.selectedContract}`);
       }
       if (state.selectedRegion) {
-        if (state.selectedRegion === 'international') {
-          parts.push('Région : International');
-        } else {
-          const found = state.facets.regions.find((r) => r.slug === state.selectedRegion);
-          parts.push(`Région : ${found ? found.label : state.selectedRegion}`);
-        }
+        parts.push(`Zone : ${getRegionFilterLabel(state.selectedRegion)}`);
       }
       if (state.query.trim()) {
         parts.push(`« ${state.query.trim()} »`);
@@ -1900,25 +2141,32 @@ function scrollToOpenRoles() {
 // --------------------------------------------------------------------------
 
 function renderDrawerHeaderAndMeta(offer) {
+  const isKeolis = isKeolisOffer(offer);
+  const fallbackUrl = isKeolis ? 'https://www.keolis.com/en/join-us' : 'https://emploi.sncf.com';
+
   if (dom.drawerKicker) {
     const kickerParts = [offer.companyLabel, offer.sectorShort].filter(Boolean);
-    dom.drawerKicker.textContent = kickerParts.join(' • ') || 'Offre SNCF';
+    dom.drawerKicker.textContent = kickerParts.join(' • ') || (isKeolis ? 'Offre Keolis' : 'Offre SNCF');
   }
   if (dom.drawerTitle) {
-    dom.drawerTitle.textContent = offer.title || 'Offre SNCF';
+    dom.drawerTitle.textContent = offer.title || (isKeolis ? 'Offre Keolis' : 'Offre SNCF');
   }
   if (dom.drawerMeta) {
     clearNode(dom.drawerMeta);
+    const countryLabel =
+      offer.country ||
+      (Array.isArray(offer.internationalDestinations) && offer.internationalDestinations.length > 0
+        ? offer.internationalDestinations.join(', ')
+        : '');
     const chips = [
       { text: offer.contract, strong: true },
       { text: offer.city || offer.location, strong: false },
-      { text: offer.region, strong: false },
+      offer.region && normalizeText(offer.region) !== normalizeText(countryLabel)
+        ? { text: offer.region, strong: false }
+        : null,
       offer.isInternational
         ? {
-            text:
-              Array.isArray(offer.internationalDestinations) && offer.internationalDestinations.length > 0
-                ? `International · ${offer.internationalDestinations.join(', ')}`
-                : 'International',
+            text: countryLabel ? `International · ${countryLabel}` : 'International',
             strong: false,
           }
         : null,
@@ -1936,13 +2184,19 @@ function renderDrawerHeaderAndMeta(offer) {
     }
   }
 
-  const officialHref = safeHttpsUrl(offer.url);
-  const applyHref = safeHttpsUrl(offer.applyUrl || offer.url);
+  const officialHref = safeHttpsUrl(offer.url, fallbackUrl);
+  const applyHref = safeHttpsUrl(offer.applyUrl || offer.url, fallbackUrl);
   if (dom.drawerApply) {
     dom.drawerApply.href = applyHref;
+    dom.drawerApply.textContent = isKeolis ? 'Postuler sur Keolis ↗' : 'Postuler sur SNCF ↗';
   }
   if (dom.drawerOfficial) {
     dom.drawerOfficial.href = officialHref;
+    dom.drawerOfficial.textContent = isKeolis
+      ? 'Voir sur Keolis ↗'
+      : state.isStaticMode
+        ? 'Voir le descriptif sur emploi.sncf.com ↗'
+        : 'Fiche officielle ↗';
   }
 }
 
@@ -2035,12 +2289,24 @@ function renderDrawerStaticSummary(offer) {
   }
   clearNode(dom.drawerBody);
 
+  const isKeolis = isKeolisOffer(offer);
+
   const cleanJobLabel =
     offer.job && !/^non[_\s-]*concern[eé]$/i.test(offer.job.trim())
       ? offer.job
-      : offer.sectorShort;
+      : '';
 
-  const locationSummary = [offer.location || offer.city, offer.region]
+  const countryLabel =
+    offer.country ||
+    (offer.isInternational &&
+    Array.isArray(offer.internationalDestinations) &&
+    offer.internationalDestinations.length > 0
+      ? offer.internationalDestinations.join(', ')
+      : offer.isInternational
+        ? 'International'
+        : 'France');
+
+  const citySummary = [offer.city || offer.location, !isKeolis ? offer.region : null]
     .filter((part, idx, arr) => Boolean(part) && arr.indexOf(part) === idx)
     .join(' · ');
 
@@ -2054,16 +2320,18 @@ function renderDrawerStaticSummary(offer) {
       : offer.companyLabel || offer.entity;
 
   const infoItems = [
-    ['Intitulé du poste', offer.title],
-    ['Entité SNCF', entitySummary],
-    ['Ville & région', locationSummary],
+    ['Entité', entitySummary],
+    ['Ville', citySummary || offer.location],
+    ['Pays', countryLabel],
     ['Type de contrat', contractSummary],
-    ['Filière', offer.sector || offer.sectorShort],
-    ['Métier', cleanJobLabel],
+    ['Domaine', offer.sector || offer.sectorShort],
+    cleanJobLabel && normalizeText(cleanJobLabel) !== normalizeText(offer.sector || offer.sectorShort)
+      ? ['Métier', cleanJobLabel]
+      : null,
     ['Niveau d’études', offer.education],
     ['Expérience', offer.experience],
     ['Mise à jour', formatFrenchDate(offer.lastChangeDate || offer.publicationDate)],
-  ].filter(([, val]) => Boolean(val));
+  ].filter((entry) => Array.isArray(entry) && Boolean(entry[1]));
 
   if (infoItems.length > 0) {
     const grid = el('div', 'sncf-drawer-info-grid');
@@ -2078,15 +2346,38 @@ function renderDrawerStaticSummary(offer) {
     dom.drawerBody.append(grid);
   }
 
+  const summaryText = typeof offer.summary === 'string' ? offer.summary.trim() : '';
+  if (summaryText) {
+    dom.drawerBody.append(el('h3', 'sncf-drawer-h3', 'Présentation du poste'));
+    const paragraphs = summaryText
+      .split(/\n{2,}/)
+      .map((p) => p.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    for (const para of paragraphs) {
+      dom.drawerBody.append(el('p', 'sncf-drawer-p', para));
+    }
+  }
+
   const callout = el('div', 'sncf-drawer-static-callout');
-  callout.append(
-    el('p', 'sncf-drawer-static-title', 'Descriptif complet et candidature sur emploi.sncf.com'),
-    el(
-      'p',
-      'sncf-drawer-static-desc',
-      'Retrouvez l’intégralité des missions, du profil recherché et des modalités de candidature directement sur le portail officiel SNCF grâce aux deux boutons ci-dessous.',
-    ),
-  );
+  if (isKeolis) {
+    callout.append(
+      el('p', 'sncf-drawer-static-title', 'Descriptif complet et candidature sur le portail Keolis'),
+      el(
+        'p',
+        'sncf-drawer-static-desc',
+        'Keolis est la filiale internationale du groupe SNCF spécialisée dans les transports publics. Consultez la fiche complète et déposez votre candidature directement sur le portail Keolis ci-dessous.',
+      ),
+    );
+  } else {
+    callout.append(
+      el('p', 'sncf-drawer-static-title', 'Descriptif complet et candidature sur emploi.sncf.com'),
+      el(
+        'p',
+        'sncf-drawer-static-desc',
+        'Retrouvez l’intégralité des missions, du profil recherché et des modalités de candidature directement sur le portail officiel SNCF grâce aux deux boutons ci-dessous.',
+      ),
+    );
+  }
   dom.drawerBody.append(callout);
 }
 
@@ -2097,9 +2388,12 @@ async function openJobDrawer(job, openerEl = null) {
   state.activeJobId = job.id;
   state.drawerOpener = openerEl || document.activeElement;
 
+  const isKeolis = isKeolisOffer(job);
+  const useSummaryDirectly = state.isStaticMode || isKeolis;
+
   renderDrawerHeaderAndMeta(job);
 
-  if (state.isStaticMode) {
+  if (useSummaryDirectly) {
     renderDrawerStaticSummary(job);
   } else {
     renderDrawerLoading();
@@ -2115,7 +2409,7 @@ async function openJobDrawer(job, openerEl = null) {
     dom.drawer.focus();
   });
 
-  if (state.isStaticMode) {
+  if (useSummaryDirectly) {
     return;
   }
 
@@ -2150,14 +2444,7 @@ async function openJobDrawer(job, openerEl = null) {
       return;
     }
     if (state.activeJobId === job.id && dom.drawerBody) {
-      clearNode(dom.drawerBody);
-      dom.drawerBody.append(
-        el(
-          'p',
-          'sncf-drawer-p',
-          'Le détail complet de cette offre n’a pas pu être chargé pour le moment. Vous pouvez la consulter directement sur emploi.sncf.com.',
-        ),
-      );
+      renderDrawerStaticSummary(job);
     }
   }
 }
@@ -2249,7 +2536,7 @@ async function fetchJsonPayload(url) {
 async function loadJobs() {
   state.loading = true;
   state.error = null;
-  setLiveStatus('loading', 'Synchronisation avec emploi.sncf.com…');
+  setLiveStatus('loading', 'Synchronisation avec emploi.sncf.com & Keolis…');
 
   try {
     let data = null;

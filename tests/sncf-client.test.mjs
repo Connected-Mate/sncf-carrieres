@@ -15,7 +15,20 @@ import {
   formatSectorShort,
   normalizeJob,
   normalizeOffer,
+  OFFER_ID_REGEX,
 } from '../src/sncf-client.mjs';
+import {
+  fetchKeolisInternationalJobs,
+  KEOLIS_SOURCES,
+  mapKeolisContract,
+  mapKeolisSector,
+  normalizeConnxAdelaideOffer,
+  normalizeRecruiteeOffer,
+  normalizeSeekAustraliaOffer,
+  normalizeSiteHubUkOffer,
+  normalizeUkgOffer,
+  parseCareersKeolisHtml,
+} from '../src/keolis-client.mjs';
 
 test('decodeHtmlEntities decodes French & numeric HTML entities safely', () => {
   assert.equal(
@@ -588,4 +601,374 @@ test('normalizeOffer and buildFacets compute internationalCount and internationa
     { slug: 'allemagne', label: 'Allemagne', count: 1 },
     { slug: 'suisse', label: 'Suisse', count: 1 },
   ]);
+});
+
+test('keolis-client normalizes SEEK AU, ConnX AU, UKG USA/Canada, Recruitee BE/NL, SiteHub UK and careers.keolis.com AE/VIE safely', () => {
+  // 1. SEEK Australia
+  const seek = normalizeSeekAustraliaOffer({
+    id: '96241026',
+    title: 'Track Protection Officer Signal Team',
+    advertiser: { description: 'Keolis Adelaide Pty Ltd' },
+    locations: [{ label: 'Adelaide SA' }],
+    workTypes: ['Full time'],
+    salaryLabel: 'Competitive salary under the EBA',
+    teaser: 'Use your protection expertise to keep rail workers safe in Adelaide.',
+    bulletPoints: ['Adelaide CBD location', 'Permanent full time'],
+    listingDate: '2026-12-02T01:55:35Z',
+    classifications: [{ subclassification: { description: 'Rail & Maritime Transport' } }],
+  });
+  assert.ok(seek);
+  assert.equal(seek.listJob.id, 'keolis-au-96241026');
+  assert.equal(seek.listJob.source, 'keolis');
+  assert.equal(seek.listJob.country, 'Australie');
+  assert.equal(seek.listJob.region, 'Australie');
+  assert.equal(seek.listJob.regionSlug, 'australie');
+  assert.equal(seek.listJob.contract, 'CDI');
+  assert.equal(seek.listJob.sectorShort, 'Sûreté');
+  assert.equal(seek.listJob.url, 'https://www.seek.com.au/job/96241026');
+  assert.equal(seek.listJob.isInternational, true);
+  assert.deepEqual(seek.listJob.internationalDestinations, ['Australie']);
+  assert.equal('descriptionBlocks' in seek.listJob, false);
+  assert.ok(seek.detailJob.descriptionBlocks.length >= 3);
+
+  // 2. ConnX Adelaide (XSS stripped)
+  const connx = normalizeConnxAdelaideOffer({
+    id: 37832,
+    guid: 'abc-123-guid',
+    name: 'Signalling Engineer',
+    location: 'Adelaide SA',
+    employmentType: 'FP - Full-Time Permanent',
+    department: 'Signalling Maintenance',
+    dateAdvertised: '2026-12-02T00:00:00Z',
+    summary: 'Join Adelaide rail team.',
+    detail: '<p>Maintain rail signals.</p><script>alert("xss")</script>',
+  });
+  assert.ok(connx);
+  assert.equal(connx.listJob.id, 'keolis-au-cnx-37832');
+  assert.equal(connx.listJob.sectorShort, 'Ingénierie & Cadres');
+  assert.equal(connx.listJob.url, 'https://keolisdowneradelaide.connxcareers.com/job/details/abc-123-guid');
+  assert.doesNotMatch(JSON.stringify(connx.detailJob.descriptionBlocks), /<script|alert/i);
+
+  // 3. UKG USA, CapMetro & Canada
+  const ukgUs = normalizeUkgOffer(
+    {
+      Id: '2fed9d68-ddba-42c2-afbf-df66f6b1e53b',
+      Title: 'Bus Operator - Boston',
+      PostedDate: '2026-12-01T23:30:32Z',
+      FullTime: true,
+      JobCategoryName: 'Operations',
+      BriefDescription: 'Drive transit buses safely across Greater Boston.',
+      Locations: [{ Address: { City: 'Boston', State: { Code: 'MA' }, Country: { Name: 'United States', Code: 'USA' } } }],
+    },
+    KEOLIS_SOURCES.UKG_MAIN_BOARD_ID,
+  );
+  assert.equal(ukgUs.listJob.id, 'keolis-na-2fed9d68');
+  assert.equal(ukgUs.listJob.country, 'États-Unis');
+  assert.equal(ukgUs.listJob.regionSlug, 'etats-unis');
+  assert.equal(ukgUs.listJob.companyLabel, 'Keolis North America');
+  assert.equal(ukgUs.listJob.sectorShort, 'Conduite');
+  assert.equal(ukgUs.listJob.contract, 'CDI');
+
+  const ukgCapMetro = normalizeUkgOffer(
+    {
+      Id: '6efe0dde-af3e-44eb-8860-7620d20461d6',
+      Title: 'Diesel Mechanic',
+      PostedDate: '2026-12-01T10:00:00Z',
+      FullTime: false,
+      JobCategoryName: 'Maintenance',
+      BriefDescription: 'Maintain Austin buses.',
+      Locations: [{ Address: { City: 'Austin', State: { Code: 'TX' }, Country: { Name: 'United States', Code: 'USA' } } }],
+    },
+    KEOLIS_SOURCES.UKG_CAPMETRO_BOARD_ID,
+  );
+  assert.equal(ukgCapMetro.listJob.companyLabel, 'Keolis CapMetro');
+  assert.equal(ukgCapMetro.listJob.contract, 'CDD');
+  assert.equal(ukgCapMetro.listJob.sectorShort, 'Maintenance & Matériel');
+
+  const ukgCa = normalizeUkgOffer(
+    {
+      Id: '99aa11bb-0000-4000-8000-111122223333',
+      Title: 'Chauffeur Autobus Montréal',
+      PostedDate: '2026-11-30T10:00:00Z',
+      FullTime: true,
+      JobCategoryName: 'Conduite',
+      BriefDescription: 'Conduire nos autocars au Québec.',
+      Locations: [{ Address: { City: 'Montréal', State: { Code: 'QC' }, Country: { Name: 'Canada', Code: 'CAN' } } }],
+    },
+    KEOLIS_SOURCES.UKG_MAIN_BOARD_ID,
+  );
+  assert.equal(ukgCa.listJob.country, 'Canada');
+  assert.equal(ukgCa.listJob.regionSlug, 'canada');
+  assert.equal(ukgCa.listJob.companyLabel, 'Keolis Canada');
+
+  // 4. Recruitee BE & NL
+  const recBe = normalizeRecruiteeOffer(
+    {
+      id: 2770974,
+      title: 'HR-medewerker',
+      city: 'Bruxelles',
+      department: 'Hoofdkantoor & Staffuncties',
+      employment_type_code: 'parttime_fixed_term',
+      published_at: '2026-10-05 10:59:05 UTC',
+      careers_url: 'https://jobs.keolis.be/o/hr-medewerker',
+      careers_apply_url: 'https://jobs.keolis.be/o/hr-medewerker/c/new',
+      description: '<p>Rejoignez <b>Keolis Belgium</b> &agrave; Bruxelles.</p>',
+    },
+    { countryCode: 'be', country: 'Belgique', companyLabel: 'Keolis Belgium' },
+  );
+  assert.equal(recBe.listJob.id, 'keolis-be-2770974');
+  assert.equal(recBe.listJob.country, 'Belgique');
+  assert.equal(recBe.listJob.contract, 'CDD');
+  assert.equal(recBe.listJob.sectorShort, 'Fonctions Support');
+  assert.equal(recBe.detailJob.descriptionBlocks[0].text, 'Rejoignez Keolis Belgium à Bruxelles.');
+
+  // Rejects non-HTTPS Recruitee URL
+  const badUrl = normalizeRecruiteeOffer(
+    {
+      id: 999,
+      title: 'Test',
+      careers_url: 'javascript:alert(1)',
+    },
+    { countryCode: 'nl', country: 'Pays-Bas', companyLabel: 'Keolis Nederland' },
+  );
+  assert.equal(badUrl, null);
+
+  // 5. SiteHub UK (extracts href from HTML anchor)
+  const uk = normalizeSiteHubUkOffer({
+    id: 'abc',
+    columns: {
+      'job-id': '700',
+      title: 'Rolling Stock Engineer',
+      location: 'Beckton',
+      'contract-type': 'Permanent',
+      salary: 'up to £65,000',
+      'apply-url-new': '<p><a href="https://keolisameydlr.livevacancies.co.uk/#/applicant/700">Apply</a></p>',
+      content: [{ content: '<p>Maintain DLR trains in London.</p><script>bad()</script>' }],
+    },
+  });
+  assert.equal(uk.listJob.id, 'keolis-uk-700');
+  assert.equal(uk.listJob.country, 'Royaume-Uni');
+  assert.equal(uk.listJob.regionSlug, 'royaume-uni');
+  assert.equal(uk.listJob.companyLabel, 'KeolisAmey Docklands');
+  assert.equal(uk.listJob.url, 'https://keolisameydlr.livevacancies.co.uk/#/applicant/700');
+  assert.doesNotMatch(JSON.stringify(uk.detailJob.descriptionBlocks), /<script|bad\(/i);
+
+  // 6. careers.keolis.com HTML (AE + VIE)
+  const aeHtml = `<table>
+    <tr class="data-row">
+      <td class="colTitle"><a href="/job/Duba%C3%AF-Infrastructure-and-Track-Manager-114190/1461712633/" class="jobTitle-link">Infrastructure &amp; Track Manager</a></td>
+      <td class="colLocation"><span class="jobLocation">Duba&iuml;, AE, 114190</span></td>
+      <td class="colDepartment"><span class="jobDepartment">Maintenance &amp; Industrial Means</span></td>
+    </tr>
+    <tr class="data-row">
+      <td class="colTitle"><a href="/job/Bruxelles-VIE-Data-Analysis/1448139133/" class="jobTitle-link">VIE - Data Analysis F/H</a></td>
+      <td class="colLocation"><span class="jobLocation">Bruxelles, BE</span></td>
+      <td class="colDepartment"><span class="jobDepartment">IT &amp; Data</span></td>
+    </tr>
+  </table>`;
+  const parsedAe = parseCareersKeolisHtml(aeHtml, {
+    countryCode: 'ae',
+    country: 'Émirats arabes unis',
+    companyLabel: 'Keolis MHI',
+  });
+  assert.equal(parsedAe.length, 2);
+  assert.equal(parsedAe[0].listJob.id, 'keolis-ae-1461712633');
+  assert.equal(parsedAe[0].listJob.title, 'Infrastructure & Track Manager');
+  assert.equal(parsedAe[0].listJob.city, 'Dubaï');
+  assert.equal(parsedAe[0].listJob.country, 'Émirats arabes unis');
+  assert.equal(parsedAe[0].listJob.regionSlug, 'emirats-arabes-unis');
+  assert.equal(parsedAe[1].listJob.contract, 'V.I.E');
+  assert.equal(parsedAe[1].listJob.sectorShort, 'SI & Data');
+
+  assert.equal(mapKeolisContract('fulltime_permanent', 'Driver'), 'CDI');
+  assert.equal(mapKeolisContract('', 'V.I.E Analyst'), 'V.I.E');
+  assert.equal(mapKeolisSector('Customer Service Agent'), 'Relation Clients');
+  assert.ok(OFFER_ID_REGEX.test('keolis-au-96241026'));
+  assert.equal(OFFER_ID_REGEX.test('keolis-au-123;DROP'), false);
+});
+
+test('fetchKeolisInternationalJobs isolates failing sources and deduplicates/enriches ConnX against SEEK', async () => {
+  const mockFetch = async (url) => {
+    if (url.startsWith('https://www.seek.com.au/')) {
+      return Response.json({
+        totalCount: 1,
+        data: [
+          {
+            id: '96241026',
+            title: 'Track Protection Officer',
+            advertiser: { description: 'Keolis Adelaide Pty Ltd' },
+            locations: [{ label: 'Adelaide SA' }],
+            workTypes: ['Full time'],
+            teaser: 'Short teaser',
+            listingDate: '2026-12-02T01:00:00Z',
+          },
+        ],
+      });
+    }
+    if (url === KEOLIS_SOURCES.CONNX_AU_AUTH) {
+      return Response.json({ accessToken: 'guest-token' });
+    }
+    if (url === KEOLIS_SOURCES.CONNX_AU_VACANCIES) {
+      return Response.json([
+        {
+          id: 1,
+          guid: 'guid-same',
+          name: 'Track Protection Officer',
+          location: 'Adelaide SA',
+          employmentType: 'Full-Time Permanent',
+          summary: 'Summary',
+          detail: '<h2>Missions</h2><p>Detailed mission paragraph.</p><ul><li>Item 1</li></ul>',
+        },
+        {
+          id: 2,
+          guid: 'guid-extra',
+          name: 'Tram Driver Adelaide',
+          location: 'Adelaide SA',
+          employmentType: 'Full-Time Permanent',
+          summary: 'Drive Adelaide trams.',
+          detail: '<p>Full tram driver description.</p>',
+        },
+      ]);
+    }
+    if (url.includes(KEOLIS_SOURCES.UKG_MAIN_BOARD_ID)) {
+      return Response.json({
+        opportunities: [
+          {
+            Id: '2fed9d68-ddba-42c2-afbf-df66f6b1e53b',
+            Title: 'Bus Operator',
+            FullTime: true,
+            BriefDescription: 'Operate transit vehicles.',
+            Locations: [{ Address: { City: 'Las Vegas', State: { Code: 'NV' }, Country: { Name: 'United States' } } }],
+          },
+        ],
+      });
+    }
+    if (url.includes(KEOLIS_SOURCES.UKG_CAPMETRO_BOARD_ID)) {
+      throw new Error('Simulated timeout on CapMetro');
+    }
+    if (url === KEOLIS_SOURCES.RECRUITEE_BE) {
+      return new Response('Service Unavailable', { status: 503 });
+    }
+    if (url === KEOLIS_SOURCES.RECRUITEE_NL) {
+      return Response.json({
+        offers: [
+          {
+            id: 501,
+            title: 'Buschauffeur Almere',
+            city: 'Almere',
+            employment_type_code: 'fulltime_permanent',
+            careers_url: 'https://werkenbijkeolis.nl/o/buschauffeur',
+            description: '<p>Rijd moderne elektrische bussen.</p>',
+          },
+        ],
+      });
+    }
+    if (url === KEOLIS_SOURCES.SITEHUB_UK) {
+      return Response.json({ collection: [] });
+    }
+    if (url.startsWith(KEOLIS_SOURCES.CAREERS_KEOLIS_BASE)) {
+      return new Response('<html><body></body></html>', { status: 200 });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const result = await fetchKeolisInternationalJobs({ fetchImpl: mockFetch, timeoutMs: 2000 });
+  assert.equal(result.sourcesStatus['seek-au'].ok, true);
+  assert.equal(result.sourcesStatus['ukg-capmetro'].ok, false);
+  assert.equal(result.sourcesStatus['recruitee-be'].ok, false);
+
+  // 1 SEEK AU + 1 unique ConnX AU + 1 UKG US + 1 Recruitee NL = 4 jobs (duplicate ConnX title merged!)
+  assert.equal(result.jobs.length, 4);
+  const ids = result.jobs.map((j) => j.id);
+  assert.ok(ids.includes('keolis-au-96241026'));
+  assert.ok(ids.includes('keolis-au-cnx-2'));
+  assert.ok(ids.includes('keolis-na-2fed9d68'));
+  assert.ok(ids.includes('keolis-nl-501'));
+
+  // ConnX enriched the SEEK offer's detail blocks
+  const enrichedSeekDetail = result.detailsById.get('keolis-au-96241026');
+  assert.ok(enrichedSeekDetail.descriptionBlocks.some((b) => b.text === 'Detailed mission paragraph.'));
+});
+
+test('createSncfClient merges Keolis offers, keeps facets.regions French-only, and serves keolis detail from cache', async () => {
+  let sncfDetailFetches = 0;
+  const mockFetch = async (url, init) => {
+    if (url.endsWith('/internal-gw/search')) {
+      const body = JSON.parse(init.body);
+      assert.equal(body.currentPage, 1);
+      return Response.json({
+        jobs: {
+          totalCount: 1,
+          pageSize: 20,
+          offers: [
+            {
+              id: '750782',
+              title: 'Aiguilleur du rail (F/H)',
+              company: 'SNCF RESEAU',
+              location: 'Toulouse (31)',
+              customTags: [
+                { id: '187', value: 'CDI' },
+                { id: '193', value: 'Gestion des circulations' },
+                { id: '195', value: 'Occitanie' },
+              ],
+            },
+          ],
+        },
+      });
+    }
+    if (url.includes('/nos-offres/')) {
+      sncfDetailFetches += 1;
+      return new Response('Not found', { status: 404 });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const auOffer = normalizeSeekAustraliaOffer({
+    id: '96241026',
+    title: 'Bus Driver Sydney',
+    advertiser: { description: 'Keolis Northern Beaches' },
+    locations: [{ label: 'Sydney NSW' }],
+    workTypes: ['Full time'],
+    teaser: 'Drive buses along Sydney Northern Beaches.',
+  });
+
+  const client = createSncfClient({
+    fetchImpl: mockFetch,
+    includeKeolis: true,
+    keolisFetcher: async () => ({
+      jobs: [auOffer.listJob],
+      detailsById: new Map([[auOffer.listJob.id, auOffer.detailJob]]),
+    }),
+  });
+
+  const payload = await client.getJobs();
+  assert.equal(payload.jobs.length, 2);
+  assert.deepEqual(payload.meta.sources, ['https://emploi.sncf.com', 'Keolis International']);
+
+  // facets.regions only contains French regions (Occitanie), never Australie
+  assert.deepEqual(
+    payload.facets.regions.map((r) => r.label),
+    ['Occitanie'],
+  );
+  assert.equal(payload.facets.internationalCount, 1);
+  assert.deepEqual(payload.facets.internationalDestinations, [
+    { slug: 'australie', label: 'Australie', count: 1 },
+  ]);
+
+  // fetchJobDetail serves Keolis job directly from memory without calling emploi.sncf.com
+  const detail = await client.fetchJobDetail('keolis-au-96241026');
+  assert.ok(detail);
+  assert.equal(detail.id, 'keolis-au-96241026');
+  assert.equal(detail.country, 'Australie');
+  assert.equal(detail.descriptionBlocks[0].text, 'Drive buses along Sydney Northern Beaches.');
+  assert.equal(sncfDetailFetches, 0);
+
+  // Unknown Keolis ID returns null cleanly without calling emploi.sncf.com
+  assert.equal(await client.fetchJobDetail('keolis-au-99999999'), null);
+  assert.equal(sncfDetailFetches, 0);
+
+  // Malicious Keolis ID is rejected with INVALID_JOB_ID
+  await assert.rejects(() => client.fetchJobDetail('keolis-au-123;DROP'), {
+    code: 'INVALID_JOB_ID',
+  });
 });

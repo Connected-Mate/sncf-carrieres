@@ -364,6 +364,42 @@ html {
     #012169;
 }
 
+.sncf-flag-au {
+  background:
+    radial-gradient(circle at 74% 34%, #ffffff 0 7%, transparent 8%),
+    radial-gradient(circle at 82% 52%, #ffffff 0 6%, transparent 7%),
+    radial-gradient(circle at 72% 72%, #ffffff 0 7%, transparent 8%),
+    radial-gradient(circle at 60% 54%, #ffffff 0 6%, transparent 7%),
+    radial-gradient(circle at 28% 72%, #ffffff 0 9%, transparent 10%),
+    linear-gradient(90deg, transparent 20%, #c8102e 20% 30%, transparent 30%) 0 0 / 52% 52% no-repeat,
+    linear-gradient(180deg, transparent 20%, #c8102e 20% 30%, transparent 30%) 0 0 / 52% 52% no-repeat,
+    linear-gradient(90deg, transparent 15%, #ffffff 15% 35%, transparent 35%) 0 0 / 52% 52% no-repeat,
+    linear-gradient(180deg, transparent 15%, #ffffff 15% 35%, transparent 35%) 0 0 / 52% 52% no-repeat,
+    #012169;
+}
+
+.sncf-flag-us {
+  background:
+    linear-gradient(90deg, #3c3b6e 0 48%, transparent 48%) 0 0 / 100% 54% no-repeat,
+    repeating-linear-gradient(180deg, #b22234 0 14.28%, #ffffff 14.28% 28.57%);
+}
+
+.sncf-flag-ca {
+  background:
+    radial-gradient(circle at 50% 50%, #d80621 0 18%, transparent 19%),
+    linear-gradient(90deg, #d80621 0 26%, #ffffff 26% 74%, #d80621 74% 100%);
+}
+
+.sncf-flag-nl {
+  background: linear-gradient(180deg, #ae1c28 0 33.33%, #ffffff 33.33% 66.67%, #21468b 66.67% 100%);
+}
+
+.sncf-flag-ae {
+  background:
+    linear-gradient(90deg, #ef3340 0 28%, transparent 28%),
+    linear-gradient(180deg, #00732f 0 33.33%, #ffffff 33.33% 66.67%, #1c1c1c 66.67% 100%);
+}
+
 .sncf-flag-intl {
   background: radial-gradient(circle at 35% 35%, #4e93ff, #4b73ff 55%, #f564eb 100%);
 }
@@ -431,6 +467,78 @@ html {
 
 .sncf-globe-recenter[hidden] {
   display: none;
+}
+
+/* Discrete Lovable-style continent switcher bar below the 3D globe */
+.sncf-globe-column {
+  position: relative;
+}
+
+.sncf-globe-zones {
+  position: relative;
+  z-index: 25;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: -18px;
+  padding: 4px;
+  border-radius: 9999px;
+  border: 1px solid hsl(var(--marketing-foreground, 0 0% 11%) / 0.1);
+  background: hsl(var(--marketing-background, 45 40% 98%) / 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px -12px rgba(28, 28, 28, 0.14);
+}
+
+.sncf-globe-zone-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: hsl(var(--marketing-foreground, 0 0% 11%) / 0.68);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.sncf-globe-zone-pill:hover {
+  color: hsl(var(--marketing-foreground, 0 0% 11%));
+  background: hsl(var(--marketing-foreground, 0 0% 11%) / 0.06);
+}
+
+.sncf-globe-zone-pill.is-active {
+  background: hsl(var(--marketing-foreground, 0 0% 11%));
+  color: hsl(var(--marketing-background, 45 40% 98%));
+  box-shadow: 0 2px 8px -2px rgba(28, 28, 28, 0.28);
+}
+
+.sncf-globe-zone-pill:focus-visible {
+  outline: 2px solid hsl(var(--marketing-foreground, 0 0% 11%));
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .sncf-globe-zones {
+    margin-top: -8px;
+  }
+  .sncf-globe-zone-pill {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
 }
 
 @container (max-width: 400px) {
@@ -949,6 +1057,69 @@ html {
 
 .sncf-refresh-btn.is-spinning .sncf-refresh-icon {
   animation: sncf-spin 0.8s linear infinite;
+}
+
+/* Search input sizing (#open-roles) — crisp fit inside 232px sidebar */
+#sncf-roles-search,
+[data-pulse="search-input"] input {
+  font-size: 13.5px;
+  line-height: 20px;
+  padding-right: 30px;
+}
+
+#sncf-roles-search::placeholder,
+[data-pulse="search-input"] input::placeholder {
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+/* Sticky sidebar (#open-roles) — zero scrollbar, zero gradient/mask artifacts, compact height */
+.sncf-roles-sidebar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  background: transparent;
+  mask-image: none;
+  -webkit-mask-image: none;
+  box-shadow: none;
+}
+
+.sncf-roles-sidebar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .sncf-roles-sidebar [data-pulse="search-input"] {
+    margin-bottom: 18px;
+  }
+
+  .sncf-roles-sidebar fieldset {
+    margin-bottom: 16px;
+  }
+
+  .sncf-roles-sidebar fieldset legend {
+    margin-bottom: 8px;
+  }
+
+  .sncf-roles-sidebar [data-sncf-contracts] > label,
+  .sncf-roles-sidebar [data-sncf-locations] > label {
+    height: 28px;
+    padding: 3px 10px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .sncf-roles-sidebar .sncf-more-regions-btn {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+
+  .sncf-roles-sidebar [data-sncf-teams] a {
+    padding-top: 4px;
+    padding-bottom: 4px;
+    font-size: 13.5px;
+    line-height: 18px;
+  }
 }
 
 /* Search clear button inside Pulse input-group */

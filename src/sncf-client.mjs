@@ -1,4 +1,5 @@
 import { cleanPlainText, htmlToBlocks, sanitizeHttpsUrl, stripHtmlToText } from './html-sanitizer.mjs';
+import { fetchKeolisInternationalJobs, KEOLIS_ID_REGEX } from './keolis-client.mjs';
 
 const DEFAULT_BASE_URL = 'https://emploi.sncf.com';
 const DEFAULT_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -7,7 +8,8 @@ const DEFAULT_DETAIL_CACHE_MAX_SIZE = 200;
 const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 const DEFAULT_CONCURRENCY = 6;
 const DEFAULT_MAX_PAGES = 60;
-const OFFER_ID_REGEX = /^\d{1,12}$/;
+const SNCF_OFFER_ID_REGEX = /^\d{1,12}$/;
+export const OFFER_ID_REGEX = /^(?:\d{1,12}|keolis-[a-z0-9-]{2,56})$/;
 
 const COMPANY_LABEL_OVERRIDES = new Map([
   ['sncf', 'SNCF SA'],
@@ -369,7 +371,7 @@ export function normalizeJob(rawOffer, baseUrl = DEFAULT_BASE_URL) {
   }
 
   const id = String(rawOffer.id ?? '').trim();
-  if (!OFFER_ID_REGEX.test(id)) {
+  if (!SNCF_OFFER_ID_REGEX.test(id)) {
     return null;
   }
 
@@ -417,14 +419,18 @@ export function normalizeJob(rawOffer, baseUrl = DEFAULT_BASE_URL) {
     contract,
   });
 
+  const country = internationalDestinations.includes('Outre-mer') ? 'Outre-mer' : 'France';
+
   return {
     id,
+    source: 'sncf',
     title,
     company: rawCompany,
     companyLabel,
     companySlug,
     location,
     city,
+    country,
     region,
     regionSlug,
     contract,
@@ -490,7 +496,9 @@ export function buildFacets(jobs) {
       }
     }
 
-    if (job.regionSlug) {
+    const isFrenchRegion =
+      job.source !== 'keolis' && (!job.country || job.country === 'France');
+    if (job.regionSlug && isFrenchRegion) {
       const existing = regionMap.get(job.regionSlug);
       if (existing) {
         existing.count += 1;
@@ -695,6 +703,7 @@ export function extractDetailFromHtml(id, html, cachedSummary = null, baseUrl = 
 }
 
 export function createSncfClient(options = {}) {
+  const hasCustomFetch = typeof options.fetchImpl === 'function';
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const baseUrl = (options.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, '');
   const cacheTtlMs = options.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
@@ -704,9 +713,19 @@ export function createSncfClient(options = {}) {
   const concurrency = Math.max(1, Math.min(12, options.concurrency ?? DEFAULT_CONCURRENCY));
   const maxPages = Math.max(1, Math.min(100, options.maxPages ?? DEFAULT_MAX_PAGES));
   const now = options.now || (() => Date.now());
+  const includeKeolis =
+    options.includeKeolis ?? (typeof options.keolisFetcher === 'function' ? true : !hasCustomFetch);
+  const keolisFetcher =
+    options.keolisFetcher ||
+    (() =>
+      fetchKeolisInternationalJobs({
+        fetchImpl,
+        timeoutMs: Math.min(requestTimeoutMs, 12_000),
+      }));
 
-  let jobsCache = null; // { jobs, facets, fetchedAtMs, fetchedAtIso, totalCount }
+  let jobsCache = null; // { jobs, facets, fetchedAtMs, fetchedAtIso, totalCount, upstreamTotalCount, sources }
   let jobsById = new Map();
+  let keolisDetailsById = new Map();
   let inFlightJobsPromise = null;
 
   const detailCache = new Map(); // id -> { data, fetchedAtMs }
@@ -749,7 +768,7 @@ export function createSncfClient(options = {}) {
     }
   }
 
-  async function fetchAllJobsFromUpstream() {
+  async function fetchAllSncfOffers() {
     const firstPage = await fetchSearchPageWithRetry(1);
     const totalCountReported = Number(firstPage.totalCount) || 0;
     const pageSize = Number(firstPage.pageSize) > 0 ? Number(firstPage.pageSize) : 20;
@@ -772,8 +791,20 @@ export function createSncfClient(options = {}) {
       }
     }
 
+    return { rawOffers, totalCountReported };
+  }
+
+  async function fetchAllJobsFromUpstream() {
+    const keolisPromise = includeKeolis
+      ? Promise.resolve()
+          .then(() => keolisFetcher())
+          .catch(() => ({ jobs: [], detailsById: new Map() }))
+      : Promise.resolve({ jobs: [], detailsById: new Map() });
+
+    const [sncfResult, keolisResult] = await Promise.all([fetchAllSncfOffers(), keolisPromise]);
+
     const deduped = new Map();
-    for (const rawOffer of rawOffers) {
+    for (const rawOffer of sncfResult.rawOffers) {
       if (!rawOffer || rawOffer.inactive === true) {
         continue;
       }
@@ -783,10 +814,27 @@ export function createSncfClient(options = {}) {
       }
     }
 
+    const nextKeolisDetails = new Map();
+    const keolisJobs = Array.isArray(keolisResult?.jobs) ? keolisResult.jobs : [];
+    const incomingDetails = keolisResult?.detailsById instanceof Map ? keolisResult.detailsById : null;
+
+    for (const kJob of keolisJobs) {
+      if (!kJob || typeof kJob !== 'object' || !KEOLIS_ID_REGEX.test(String(kJob.id ?? ''))) {
+        continue;
+      }
+      if (!deduped.has(kJob.id)) {
+        deduped.set(kJob.id, kJob);
+      }
+      if (incomingDetails && incomingDetails.has(kJob.id)) {
+        nextKeolisDetails.set(kJob.id, incomingDetails.get(kJob.id));
+      }
+    }
+
     const jobs = [...deduped.values()];
     const facets = buildFacets(jobs);
     const fetchedAtMs = now();
     const fetchedAtIso = new Date(fetchedAtMs).toISOString();
+    const sources = includeKeolis ? [baseUrl, 'Keolis International'] : [baseUrl];
 
     jobsCache = {
       jobs,
@@ -794,9 +842,11 @@ export function createSncfClient(options = {}) {
       fetchedAtMs,
       fetchedAtIso,
       totalCount: jobs.length,
-      upstreamTotalCount: totalCountReported || jobs.length,
+      upstreamTotalCount: (sncfResult.totalCountReported || 0) + keolisJobs.length || jobs.length,
+      sources,
     };
     jobsById = deduped;
+    keolisDetailsById = nextKeolisDetails;
 
     return buildJobsPayload(jobsCache, false);
   }
@@ -811,6 +861,7 @@ export function createSncfClient(options = {}) {
         upstreamTotalCount: entry.upstreamTotalCount,
         fetchedAt: entry.fetchedAtIso,
         source: baseUrl,
+        sources: entry.sources || (includeKeolis ? [baseUrl, 'Keolis International'] : [baseUrl]),
         stale,
         cacheAgeMs,
       },
@@ -896,6 +947,39 @@ export function createSncfClient(options = {}) {
     const cached = getCachedDetail(id);
     if (cached) {
       return cached;
+    }
+
+    if (KEOLIS_ID_REGEX.test(id)) {
+      if (!jobsCache && includeKeolis) {
+        try {
+          await getJobs();
+        } catch {
+          // Ignore upstream refresh error on cold start and check whatever is cached
+        }
+      }
+      const keolisDetail = keolisDetailsById.get(id);
+      if (keolisDetail) {
+        const enriched = {
+          ...keolisDetail,
+          fetchedAt: jobsCache?.fetchedAtIso || new Date(now()).toISOString(),
+        };
+        setCachedDetail(id, enriched);
+        return enriched;
+      }
+      const keolisJob = jobsById.get(id);
+      if (keolisJob) {
+        const enriched = {
+          ...keolisJob,
+          descriptionBlocks: keolisJob.summary
+            ? [{ type: 'paragraph', text: keolisJob.summary }]
+            : [],
+          descriptionSummary: keolisJob.summary || '',
+          fetchedAt: jobsCache?.fetchedAtIso || new Date(now()).toISOString(),
+        };
+        setCachedDetail(id, enriched);
+        return enriched;
+      }
+      return null;
     }
 
     if (detailInFlight.has(id)) {

@@ -21,6 +21,7 @@ async function main() {
   const client = createSncfClient({
     requestTimeoutMs: 20_000,
     concurrency: 6,
+    includeKeolis: true,
   });
 
   const data = await client.getJobs({ forceRefresh: true });
@@ -43,11 +44,17 @@ async function main() {
   fs.writeFileSync(OUT_PATH, serialized, 'utf8');
 
   const sizeKb = (Buffer.byteLength(serialized, 'utf8') / 1024).toFixed(1);
+  const keolisCount = payload.jobs.filter((j) => j.source === 'keolis').length;
+  const sncfCount = payload.jobs.length - keolisCount;
+  const intlBreakdown = (payload.facets?.internationalDestinations || [])
+    .map((d) => `${d.label} (${d.count})`)
+    .join(', ');
+
   console.log('[export-static-data] Export terminé :');
   console.log(`  - Fichier : ${path.relative(ROOT, OUT_PATH)} (${sizeKb} Ko)`);
-  console.log(`  - Offres : ${payload.jobs.length}`);
-  console.log(`  - Régions : ${payload.facets?.regions?.length ?? 0}`);
-  console.log(`  - International : ${payload.facets?.internationalCount ?? 0}`);
+  console.log(`  - Offres : ${payload.jobs.length} (emploi.sncf.com : ${sncfCount}, Keolis International : ${keolisCount})`);
+  console.log(`  - Régions françaises : ${payload.facets?.regions?.length ?? 0}`);
+  console.log(`  - International : ${payload.facets?.internationalCount ?? 0} [${intlBreakdown}]`);
   console.log(`  - Horodatage : ${payload.meta.fetchedAt}`);
 }
 

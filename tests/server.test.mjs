@@ -444,3 +444,143 @@ test('Upstream failures return clean French errors without leaking stack traces 
     failUpstream = false;
   }
 });
+
+test('GET /api/jobs?region=australie and GET /api/jobs/keolis-au-123 work with strict ID validation', async () => {
+  const keolisJob = {
+    id: 'keolis-au-123',
+    source: 'keolis',
+    title: 'Rail Systems Engineer Adelaide',
+    company: 'Keolis Adelaide Pty Ltd',
+    companyLabel: 'Keolis Adelaide Pty Ltd',
+    companySlug: 'keolis-adelaide-pty-ltd',
+    location: 'Adelaide SA, Australie',
+    city: 'Adelaide SA',
+    country: 'Australie',
+    region: 'Australie',
+    regionSlug: 'australie',
+    contract: 'CDI',
+    contractSlug: 'cdi',
+    contractDuration: null,
+    sector: 'Rail & Maritime Transport',
+    sectorShort: 'Ingénierie & Cadres',
+    sectorSlug: 'ingenierie-cadres',
+    job: 'Rail Systems Engineer',
+    education: '',
+    experience: '',
+    entity: 'Keolis Adelaide Pty Ltd',
+    publicationDate: '2026-12-02T01:00:00.000Z',
+    lastChangeDate: '2026-12-02T01:00:00.000Z',
+    url: 'https://www.seek.com.au/job/123',
+    applyUrl: 'https://www.seek.com.au/job/123',
+    summary: 'Support Adelaide passenger rail operations.',
+    isInternational: true,
+    internationalDestinations: ['Australie'],
+  };
+
+  const allJobs = [...SAMPLE_JOBS, keolisJob];
+  const keolisMockClient = {
+    async getJobs() {
+      return {
+        jobs: allJobs,
+        facets: {
+          ...SAMPLE_FACETS,
+          internationalCount: 2,
+          internationalDestinations: [
+            { slug: 'australie', label: 'Australie', count: 1 },
+            { slug: 'belgique', label: 'Belgique', count: 1 },
+            { slug: 'suisse', label: 'Suisse', count: 1 },
+          ],
+        },
+        meta: {
+          totalCount: allJobs.length,
+          upstreamTotalCount: allJobs.length,
+          fetchedAt: new Date(fakeNow).toISOString(),
+          source: 'https://emploi.sncf.com',
+          sources: ['https://emploi.sncf.com', 'Keolis International'],
+          stale: false,
+          cacheAgeMs: 0,
+        },
+      };
+    },
+    async fetchJobDetail(id) {
+      if (id === 'keolis-au-123') {
+        return {
+          ...keolisJob,
+          descriptionBlocks: [{ type: 'paragraph', text: 'Support Adelaide passenger rail operations.' }],
+          fetchedAt: new Date(fakeNow).toISOString(),
+        };
+      }
+      return null;
+    },
+    getCacheStatus() {
+      return { populated: true, totalCount: allJobs.length, fetchedAt: new Date(fakeNow).toISOString(), stale: false, detailCacheSize: 1 };
+    },
+  };
+
+  const keolisServer = createServer({
+    sncfClient: keolisMockClient,
+    publicDir: tempPublicDir,
+    now: () => fakeNow,
+  });
+
+  await new Promise((resolve) => keolisServer.listen(0, '127.0.0.1', resolve));
+  const kPort = keolisServer.address().port;
+
+  const reqOnPort = (method, reqPath) =>
+    new Promise((resolve, reject) => {
+      const req = http.request({ hostname: '127.0.0.1', port: kPort, method, path: reqPath }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () =>
+          resolve({ statusCode: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }),
+        );
+      });
+      req.on('error', reject);
+      req.end();
+    });
+
+  try {
+    // Filter by country slug: ?region=australie
+    const auRes = await reqOnPort('GET', '/api/jobs?region=australie');
+    assert.equal(auRes.statusCode, 200);
+    assertCyberHeaders(auRes.headers);
+    const auBody = JSON.parse(auRes.body);
+    assert.equal(auBody.jobs.length, 1);
+    assert.equal(auBody.jobs[0].id, 'keolis-au-123');
+    assert.equal(auBody.jobs[0].country, 'Australie');
+
+    // Filter by internationalDestinations on SNCF cross-border job: ?region=belgique
+    const beRes = await reqOnPort('GET', '/api/jobs?region=belgique');
+    assert.equal(beRes.statusCode, 200);
+    const beBody = JSON.parse(beRes.body);
+    assert.equal(beBody.jobs.length, 1);
+    assert.equal(beBody.jobs[0].id, '780100');
+
+    // Filter by ?region=international returns both SNCF cross-border + Keolis Australia
+    const intlRes = await reqOnPort('GET', '/api/jobs?region=international');
+    assert.equal(intlRes.statusCode, 200);
+    const intlBody = JSON.parse(intlRes.body);
+    assert.equal(intlBody.jobs.length, 2);
+
+    // Detail endpoint accepts valid keolis-* ID
+    const detailRes = await reqOnPort('GET', '/api/jobs/keolis-au-123');
+    assert.equal(detailRes.statusCode, 200);
+    assertCyberHeaders(detailRes.headers);
+    const detail = JSON.parse(detailRes.body);
+    assert.equal(detail.id, 'keolis-au-123');
+    assert.equal(detail.descriptionBlocks[0].text, 'Support Adelaide passenger rail operations.');
+
+    // Missing valid keolis-* ID returns 404
+    const missingRes = await reqOnPort('GET', '/api/jobs/keolis-au-999999');
+    assert.equal(missingRes.statusCode, 404);
+
+    // Malformed / injection IDs rejected with 400
+    for (const badPath of ['/api/jobs/123;DROP', '/api/jobs/keolis-au-123;DROP', '/api/jobs/keolis-UPPER', '/api/jobs/keolis-x']) {
+      const badRes = await reqOnPort('GET', badPath);
+      assert.equal(badRes.statusCode, 400, `Expected 400 for ${badPath}`);
+      assertCyberHeaders(badRes.headers);
+    }
+  } finally {
+    await new Promise((resolve) => keolisServer.close(resolve));
+  }
+});

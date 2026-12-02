@@ -28,6 +28,27 @@ const OUT_HTML_PATH = path.join(ROOT, 'public', 'index.html');
 const OUT_EXTRACTED_CSS_PATH = path.join(ROOT, 'public', 'assets', 'lovable-extracted.css');
 const OUT_FAVICON_PATH = path.join(ROOT, 'public', 'favicon.svg');
 
+const HERO_SNCF_MEDIA = [
+  './sncf-media/hero-sncf-1.jpg',
+  './sncf-media/hero-sncf-2.jpg',
+  './sncf-media/hero-sncf-3.jpg',
+  './sncf-media/hero-sncf-4.jpg',
+  './sncf-media/hero-sncf-5.jpg',
+  './sncf-media/hero-sncf-6.jpg',
+  './sncf-media/hero-sncf-7.jpg',
+  './sncf-media/hero-sncf-8.jpg',
+  './sncf-media/hero-sncf-9.jpg',
+  './sncf-media/hero-sncf-10.jpg',
+  './sncf-media/hero-sncf-11.jpg',
+  './sncf-media/hero-sncf-12.jpg',
+  './sncf-media/hero-sncf-13.webp',
+  './sncf-media/hero-sncf-14.webp',
+  './sncf-media/hero-sncf-15.webp',
+  './sncf-media/hero-sncf-16.jpg',
+];
+const BENEFITS_SNCF_MEDIA = './sncf-media/benefits-sncf.jpg';
+const TEAM_SNCF_MEDIA = './sncf-media/team-sncf.webp';
+
 function decodeHtmlAttr(str) {
   return str
     .replace(/&quot;/g, '"')
@@ -89,6 +110,7 @@ function buildFooterHtml(heartSvg) {
       title: 'Groupe SNCF',
       links: [
         { label: 'emploi.sncf.com', href: 'https://emploi.sncf.com', external: true },
+        { label: 'Keolis Carrières', href: 'https://www.keolis.com/en/join-us', external: true },
         { label: 'SNCF Réseau', href: 'https://www.sncf-reseau.com', external: true },
         { label: 'SNCF Voyageurs', href: 'https://www.sncf-voyageurs.com', external: true },
         { label: 'Gares & Connexions', href: 'https://www.garesetconnexions.sncf', external: true },
@@ -118,7 +140,7 @@ function buildFooterHtml(heartSvg) {
     })
     .join('');
 
-  return `<footer class="lmk print:hidden"><div data-nav-dark-lmk="" class="dark-lmk bg-surface-ground-lmk"><div class="max-w-content-lmk md:px-gutter-wide-lmk mx-auto w-full xl:px-0 flex flex-col gap-16 px-chrome-gutter-lmk pt-24 pb-10 md:gap-30 md:pb-12"><div class="flex flex-col gap-12 md:gap-16 lg:grid lg:grid-cols-12 lg:gap-x-4"><a aria-label="SNCF Carrières — Retour en haut" class="focus-outline-lmk rounded-focus-lmk w-fit self-start lg:col-span-2 flex items-center gap-2.5 motion-safe:hover:animate-[heartbeat_1s_ease-in-out]" href="#top">${heartSvg}<span class="text-foreground-primary-lmk text-[17px] font-semibold tracking-tight">SNCF Carrières</span></a><nav aria-label="Pied de page" class="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-y-16 lg:col-span-10 lg:flex lg:justify-between">${colsMarkup}</nav></div><div class="group/bar-lmk flex flex-col gap-4 border-t border-white/10 pt-6 md:flex-row md:items-center md:justify-between"><div class="flex items-center gap-3"><span class="rounded-trigger-lmk text-foreground-on-media-lmk text-label-sm-lmk inline-flex h-9 items-center gap-2 border border-white/12 bg-white/5 px-3 select-none">FR • France</span><span class="text-foreground-tertiary-lmk text-ui-sm-lmk">Offres synchronisées en direct avec emploi.sncf.com</span></div><p class="text-foreground-tertiary-lmk text-ui-sm-lmk">Portail Carrières SNCF</p></div></div></div></footer>`;
+  return `<footer class="lmk print:hidden"><div data-nav-dark-lmk="" class="dark-lmk bg-surface-ground-lmk"><div class="max-w-content-lmk md:px-gutter-wide-lmk mx-auto w-full xl:px-0 flex flex-col gap-16 px-chrome-gutter-lmk pt-24 pb-10 md:gap-30 md:pb-12"><div class="flex flex-col gap-12 md:gap-16 lg:grid lg:grid-cols-12 lg:gap-x-4"><a aria-label="SNCF Carrières — Retour en haut" class="focus-outline-lmk rounded-focus-lmk w-fit self-start lg:col-span-2 flex items-center gap-2.5 motion-safe:hover:animate-[heartbeat_1s_ease-in-out]" href="#top">${heartSvg}<span class="text-foreground-primary-lmk text-[17px] font-semibold tracking-tight">SNCF Carrières</span></a><nav aria-label="Pied de page" class="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-y-16 lg:col-span-10 lg:flex lg:justify-between">${colsMarkup}</nav></div><div class="group/bar-lmk flex flex-col gap-4 border-t border-white/10 pt-6 md:flex-row md:items-center md:justify-between"><div class="flex items-center gap-3"><span class="rounded-trigger-lmk text-foreground-on-media-lmk text-label-sm-lmk inline-flex h-9 items-center gap-2 border border-white/12 bg-white/5 px-3 select-none">FR • Monde</span><span class="text-foreground-tertiary-lmk text-ui-sm-lmk">Offres synchronisées en direct avec emploi.sncf.com &amp; Keolis</span></div><p class="text-foreground-tertiary-lmk text-ui-sm-lmk">Portail Carrières SNCF</p></div></div></div></footer>`;
 }
 
 function buildDrawerHtml() {
@@ -126,7 +148,7 @@ function buildDrawerHtml() {
 }
 
 function buildNoticePopupHtml() {
-  return `<aside class="sncf-notice-popup" data-sncf-notice="" role="dialog" aria-label="Information sur ce prototype" hidden=""><p class="sncf-notice-text"><strong>Site non officiel de la SNCF.</strong> Ce prototype local présente en direct les offres publiques d’<a class="sncf-notice-inline-link" href="https://emploi.sncf.com" target="_blank" rel="noopener noreferrer">emploi.sncf.com</a>.</p><button type="button" class="sncf-notice-primary" data-sncf-notice-dismiss="">Je comprends</button><div class="sncf-notice-actions"><a class="sncf-notice-secondary" href="https://emploi.sncf.com" target="_blank" rel="noopener noreferrer">Voir le site officiel</a><button type="button" class="sncf-notice-secondary" data-sncf-notice-dismiss="">OK</button></div></aside>`;
+  return `<aside class="sncf-notice-popup" data-sncf-notice="" role="dialog" aria-label="Information sur ce prototype" hidden=""><p class="sncf-notice-text"><strong>Site non officiel de la SNCF.</strong> Ce prototype présente en direct les offres publiques d’<a class="sncf-notice-inline-link" href="https://emploi.sncf.com" target="_blank" rel="noopener noreferrer">emploi.sncf.com</a> et de <a class="sncf-notice-inline-link" href="https://www.keolis.com/en/join-us" target="_blank" rel="noopener noreferrer">Keolis</a>.</p><button type="button" class="sncf-notice-primary" data-sncf-notice-dismiss="">Je comprends</button><div class="sncf-notice-actions"><a class="sncf-notice-secondary" href="https://emploi.sncf.com" target="_blank" rel="noopener noreferrer">Voir le site officiel</a><button type="button" class="sncf-notice-secondary" data-sncf-notice-dismiss="">OK</button></div></aside>`;
 }
 
 function main() {
@@ -198,7 +220,7 @@ function main() {
 
   html = html.replace(
     /Join our world-class team of engineers, designers, and builders shaping the future of software creation\./g,
-    'Explorez toutes les offres d’emploi SNCF en direct depuis emploi.sncf.com — CDI, alternance, CDD et stages partout en France.',
+    'Explorez toutes les offres d’emploi SNCF et Keolis en direct — CDI, alternance, CDD et stages partout en France et à l’international.',
   );
   html = html.replace(
     /Careers at Lovable - The last piece of software/g,
@@ -231,6 +253,24 @@ function main() {
   for (const [remoteUrl, localPath] of Object.entries(mediaMap)) {
     html = html.replaceAll(remoteUrl, localPath);
   }
+
+  // Point social preview images to our real SNCF team photo
+  html = html.replaceAll(
+    '/lovable-media/assets.lovable.dev/content/marketing/social/lovable-social-preview-fe2fea6c.jpg',
+    TEAM_SNCF_MEDIA,
+  );
+  html = html.replace(
+    '<meta property="og:image:type" content="image/jpeg"/>',
+    '<meta property="og:image:type" content="image/webp"/>',
+  );
+  html = html.replace(
+    '<meta property="og:image:width" content="1200"/>',
+    '<meta property="og:image:width" content="1920"/>',
+  );
+  html = html.replace(
+    '<meta property="og:image:height" content="630"/>',
+    '<meta property="og:image:height" content="1080"/>',
+  );
 
   // 11. Skip link text
   html = html.replace('>Skip to main content<', '>Aller au contenu principal<');
@@ -353,19 +393,37 @@ function main() {
   if (heroCardIndex !== 16) {
     throw new Error(`[build-lovable-sncf] Expected 16 hero cards, found ${heroCardIndex}`);
   }
-  // Eagerly load all 16 local hero photos and editorial images so 3D rotation never flashes empty cards
+  // Replace all 16 Lovable hero photos with real SNCF/Keolis photos and eagerly load them
   for (let i = 1; i <= 16; i += 1) {
-    html = html.replace(
-      `careers-hero-${i}.jpg" draggable="false" alt="" class="absolute inset-0 h-full w-full object-cover" loading="lazy"`,
-      `careers-hero-${i}.jpg" draggable="false" alt="" class="absolute inset-0 h-full w-full object-cover" loading="eager"`,
+    html = assertReplace(
+      html,
+      `src="/lovable-media/assets.lovable.dev/content/careers/hero/careers-hero-${i}.jpg" draggable="false" alt="" class="absolute inset-0 h-full w-full object-cover" loading="lazy"`,
+      `src="${HERO_SNCF_MEDIA[i - 1]}" draggable="false" alt="" class="absolute inset-0 h-full w-full object-cover" loading="eager"`,
+      `hero sncf photo ${i}`,
     );
   }
+
+  // Replace Benefits portrait 2:3 photo with real SNCF railway technician portrait
+  html = assertReplace(
+    html,
+    'src="/lovable-media/assets.lovable.dev/content/careers/benefits-walk.webp" alt="" class="absolute inset-0 h-full w-full object-cover" loading="lazy"',
+    `src="${BENEFITS_SNCF_MEDIA}" alt="Technicien SNCF en intervention sur un signal lumineux ferroviaire" class="absolute inset-0 h-full w-full object-cover" loading="eager"`,
+    'benefits sncf photo',
+  );
+
+  // Replace bottom Team photo with real SNCF Ambassadeurs group photo
+  html = assertReplace(
+    html,
+    'src="/lovable-media/assets.lovable.dev/content/careers/team-2026.webp" width="2688" height="1431"',
+    `src="${TEAM_SNCF_MEDIA}" width="1920" height="1080"`,
+    'team sncf photo',
+  );
+
   for (const imgName of [
-    'benefits-walk.webp',
     'driver-not-passenger-2.png',
     'care-deeply-2x.png',
     'legacy-2.png',
-    'team-2026.webp',
+    'team-sncf.webp',
   ]) {
     html = html.replace(
       new RegExp(`(${imgName.replace('.', '\\.')}"[^>]*?)loading="lazy"`, 'g'),
@@ -389,7 +447,7 @@ function main() {
   html = assertReplace(
     html,
     'Five offices, <span style="',
-    'Partout en France, <span style="',
+    'En France et dans le monde, <span style="',
     'offices heading prefix',
   );
   html = assertReplace(
@@ -401,7 +459,7 @@ function main() {
   html = assertReplace(
     html,
     'Our home is Stockholm, and we&#x27;re growing in London, New York, Boston, and San Francisco.',
-    'Nos équipes font vivre le réseau ferroviaire dans toutes les régions de France et sur les liaisons européennes et transfrontalières.',
+    'Nos équipes font vivre la mobilité partout en France avec la SNCF et à l’international avec notre filiale Keolis — en Europe, en Amérique du Nord, au Moyen-Orient et en Australie.',
     'offices intro',
   );
 
@@ -409,7 +467,7 @@ function main() {
   html = assertReplace(
     html,
     /<ul role="list" class="mt-6 max-w-md">[\s\S]*?<\/ul>/,
-    '<ul role="list" class="mt-6 max-w-md" data-sncf-regions-list=""><li class="py-2 text-sm text-marketing-muted-foreground">Chargement des régions en direct…</li></ul>',
+    '<ul role="list" class="mt-6 max-w-md" data-sncf-regions-list=""><li class="py-2 text-sm text-marketing-muted-foreground">Chargement des implantations en direct…</li></ul>',
     'offices regions list',
   );
 
@@ -420,11 +478,12 @@ function main() {
     'offices subtext',
   );
 
-  // Globe: replace static Lovable globe inner overlay with interactive 3D Vector Globe mount (land-110m.json)
+  // Globe: replace static Lovable globe inner overlay with interactive 3D Vector Globe mount + continent switcher pills
   html = assertReplace(
     html,
     /<div aria-hidden="true" class="@container relative aspect-\[611\.25\/461\.2\] min-h-0 w-full max-w-\[611px\] justify-self-center select-none \[clip-path:inset\(-100%_-100%_0_-100%\)\]">[\s\S]*?<span class="absolute touch-pan-y rounded-full motion-safe:cursor-grab motion-safe:data-spinning:cursor-grabbing" style="[^"]*"><\/span><\/div><\/div>/,
-    '<div role="region" aria-label="Globe interactif des implantations SNCF en France et à l’international" class="@container relative aspect-[611.25/461.2] min-h-0 w-full max-w-[611px] justify-self-center select-none [clip-path:inset(-100%_-100%_0_-100%)]">' +
+    '<div class="sncf-globe-column flex flex-col items-center w-full max-w-[611px] justify-self-center">' +
+      '<div role="region" aria-label="Globe interactif des implantations SNCF et Keolis en France et dans le monde" class="@container relative aspect-[611.25/461.2] min-h-0 w-full select-none [clip-path:inset(-100%_-100%_0_-100%)]">' +
       '<div class="relative [--globe-px:calc(100cqw/611.25)]" style="margin-top:calc(var(--globe-px) * -40.06);width:calc(var(--globe-px) * 611.25);height:calc(var(--globe-px) * 622.5)">' +
       '<img src="./assets/globe-sphere-Bkz8G22W.svg" alt="" draggable="false" class="absolute max-w-none pointer-events-none" style="left:calc(var(--globe-px) * -12.704);top:calc(var(--globe-px) * 56);width:calc(var(--globe-px) * 636.721);height:calc(var(--globe-px) * 636.721)"/>' +
       '<canvas data-sncf-globe-canvas="" width="625" height="625" class="absolute pointer-events-none" style="left:calc(var(--globe-px) * -6.834);top:calc(var(--globe-px) * 56);width:calc(var(--globe-px) * 624.918);height:calc(var(--globe-px) * 624.918)"></canvas>' +
@@ -435,6 +494,11 @@ function main() {
       '<div data-sncf-globe-chips="" class="sncf-globe-chips-layer absolute inset-0 pointer-events-none"></div>' +
       '</div>' +
       '<button type="button" class="sncf-globe-recenter" data-sncf-globe-recenter="" hidden="">Recentrer sur la France</button>' +
+      '</div></div>' +
+      '<div class="sncf-globe-zones" role="group" aria-label="Explorer le globe par continent" data-sncf-globe-zones="">' +
+      '<button type="button" class="sncf-globe-zone-pill is-active" data-sncf-globe-zone="europe" aria-pressed="true">Europe &amp; France</button>' +
+      '<button type="button" class="sncf-globe-zone-pill" data-sncf-globe-zone="americas" aria-pressed="false">Amérique du Nord</button>' +
+      '<button type="button" class="sncf-globe-zone-pill" data-sncf-globe-zone="australia" aria-pressed="false">Australie</button>' +
       '</div></div>',
     'globe interactive 3D mount',
   );
@@ -580,8 +644,8 @@ function main() {
 
   const sncfSearchGroup = searchGroupMatch[0]
     .replace('id="base-ui-_R_4bktb9caclij5ikmpdbla56_"', 'id="sncf-roles-search" data-sncf-search=""')
-    .replace('aria-label="Search roles"', 'aria-label="Rechercher un poste, une ville ou un métier"')
-    .replace('placeholder="Search roles"', 'placeholder="Rechercher un poste, une ville…"')
+    .replace('aria-label="Search roles"', 'aria-label="Rechercher un poste, une ville ou un pays"')
+    .replace('placeholder="Search roles"', 'placeholder="Rechercher poste, ville, pays…"')
     .replace(
       'value=""/></div>',
       'value=""/><button type="button" class="sncf-search-clear" data-sncf-search-clear="" aria-label="Effacer la recherche" hidden=""><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>',
@@ -599,19 +663,19 @@ function main() {
   const rebuiltOpenRoles =
     '<div id="open-roles" data-lv-reveal="" class="w-full scroll-mt-30"><div class="container"><div><div>' +
     `<div class="sncf-roles-heading-row"><h2 class="text-4xl leading-[1.1] font-semibold tracking-tight md:text-5xl text-balance">Postes ouverts. ${sncfSweepSpan}</h2>` +
-    '<div class="sncf-live-bar" data-sncf-live-bar=""><span class="sncf-live-pill"><span class="sncf-live-dot" data-sncf-live-dot="" aria-hidden="true"></span><span data-sncf-live-text="">Connexion à emploi.sncf.com…</span></span><button type="button" class="sncf-refresh-btn" data-sncf-refresh=""><svg class="sncf-refresh-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1M13.5 2.5v2.75H10.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Actualiser</span></button></div></div>' +
+    '<div class="sncf-live-bar" data-sncf-live-bar=""><span class="sncf-live-pill"><span class="sncf-live-dot" data-sncf-live-dot="" aria-hidden="true"></span><span data-sncf-live-text="">Connexion à emploi.sncf.com &amp; Keolis…</span></span><button type="button" class="sncf-refresh-btn" data-sncf-refresh=""><svg class="sncf-refresh-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1M13.5 2.5v2.75H10.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Actualiser</span></button></div></div>' +
     '<div class="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start lg:gap-x-12">' +
-    '<div class="max-lg:contents lg:sticky lg:top-[calc(var(--header-height,64px)+24px)] lg:-m-1.5 lg:block lg:max-h-[calc(100vh-var(--header-height,64px)-48px)] lg:overflow-y-auto lg:p-1.5">' +
+    '<div class="sncf-roles-sidebar max-lg:contents lg:sticky lg:top-[calc(var(--header-height,64px)+24px)] lg:-m-1.5 lg:block lg:max-h-[calc(100vh-var(--header-height,64px)-48px)] lg:overflow-y-auto lg:p-1.5">' +
     sncfSearchGroup +
     '<fieldset class="min-w-0 border-0 p-0 mb-5 lg:mb-6" data-sncf-contracts-fieldset=""><legend class="text-marketing-foreground/70 mb-2.5 text-xs/4 font-[500] tracking-[0.1em] uppercase p-0">Contrat</legend><div class="flex flex-wrap gap-1.5" data-sncf-contracts=""></div></fieldset>' +
-    '<fieldset class="min-w-0 border-0 p-0 mb-5 lg:mb-7" data-sncf-locations-fieldset=""><legend class="text-marketing-foreground/70 mb-2.5 text-xs/4 font-[500] tracking-[0.1em] uppercase p-0">Région</legend><div class="flex flex-wrap gap-1.5" data-sncf-locations=""></div></fieldset>' +
+    '<fieldset class="min-w-0 border-0 p-0 mb-5 lg:mb-7" data-sncf-locations-fieldset=""><legend class="text-marketing-foreground/70 mb-2.5 text-xs/4 font-[500] tracking-[0.1em] uppercase p-0">Région / Pays</legend><div class="flex flex-wrap gap-1.5" data-sncf-locations=""></div></fieldset>' +
     '<p id="careers-teams-label" class="text-marketing-foreground/70 mb-2.5 hidden text-xs/4 font-[500] tracking-[0.1em] uppercase lg:block">Métiers</p>' +
     '<div class="border-marketing-foreground/8 bg-marketing-background sticky top-[var(--header-height,64px)] z-30 -mx-4 flex items-center gap-2 border-b px-4 py-2.5 [@media(max-height:400px)]:static sm:-mx-8 sm:px-8 lg:border-l-marketing-foreground/12 lg:static lg:z-auto lg:mx-0 lg:block lg:border-b-0 lg:border-l lg:bg-transparent lg:p-0">' +
     '<nav aria-labelledby="careers-teams-label" class="relative min-w-0 flex-1 overflow-x-auto -mx-4 px-4 sm:-mx-8 sm:px-8 [scrollbar-width:none] [&amp;::-webkit-scrollbar]:hidden lg:mx-0 lg:overflow-visible lg:px-0">' +
     '<ul role="list" class="flex w-max gap-2 lg:block lg:w-auto" data-sncf-teams=""></ul>' +
     '</nav></div></div>' +
     '<div class="min-w-0 pt-7 lg:pt-0">' +
-    '<p class="sr-only" aria-live="polite" data-sncf-live-count="">Chargement des offres SNCF…</p>' +
+    '<p class="sr-only" aria-live="polite" data-sncf-live-count="">Chargement des offres SNCF &amp; Keolis…</p>' +
     '<div class="sncf-active-filters" data-sncf-active-filters="" hidden=""><span data-sncf-active-summary=""></span><button type="button" class="sncf-reset-btn" data-sncf-reset-all="">Réinitialiser les filtres</button></div>' +
     '<div class="flex flex-col gap-10" data-sncf-roles-container="">' +
     '<div class="sncf-skeleton-group" aria-hidden="true"><div class="sncf-skeleton-heading"></div><div class="sncf-skeleton-row"></div><div class="sncf-skeleton-row"></div><div class="sncf-skeleton-row"></div><div class="sncf-skeleton-row"></div></div>' +
@@ -629,19 +693,19 @@ function main() {
   html = assertReplace(
     html,
     '<span class="text-marketing-foreground"><span>400</span>+</span><br/><span class="text-marketing-muted-foreground">Lovable People</span>',
-    '<span class="text-marketing-foreground"><span data-sncf-stat-offers="">599</span>+</span><br/><span class="text-marketing-muted-foreground">Offres en direct</span>',
+    '<span class="text-marketing-foreground"><span data-sncf-stat-offers="">790</span>+</span><br/><span class="text-marketing-muted-foreground">Offres en direct</span>',
     'stats offers',
   );
   html = assertReplace(
     html,
     '<span class="text-marketing-foreground"><span>60</span></span><br/><span class="text-marketing-muted-foreground">Nationalities</span>',
-    '<span class="text-marketing-foreground"><span data-sncf-stat-regions="">13</span></span><br/><span class="text-marketing-muted-foreground">Régions couvertes</span>',
-    'stats regions',
+    '<span class="text-marketing-foreground"><span data-sncf-stat-countries="">8</span></span><br/><span class="text-marketing-muted-foreground">Pays couverts</span>',
+    'stats countries',
   );
   html = assertReplace(
     html,
     'alt="The Lovable team making heart signs in the office atrium"',
-    'alt="Les équipes SNCF mobilisées au quotidien"',
+    'alt="Les équipes Ambassadeurs SNCF réunies"',
     'team photo alt',
   );
 
@@ -664,7 +728,7 @@ function main() {
 
   // 21b. Convert all local asset/media/style/script/favicon paths to relative `./...` for GitHub Pages subpath compatibility
   html = html.replace(
-    /\b(href|src|content)="\/((?:assets|lovable-media|styles|js)\/[^"]*|favicon\.svg)"/g,
+    /\b(href|src|content)="\/((?:assets|lovable-media|sncf-media|styles|js)\/[^"]*|favicon\.svg)"/g,
     '$1="./$2"',
   );
 
@@ -722,7 +786,13 @@ function main() {
     [];
   const dataUriMatches = html.match(/data:image\//gi) || [];
   const rootAbsoluteMatches =
-    html.match(/\b(?:href|src|content)="\/(?:assets\/|lovable-media\/|styles\/|js\/|favicon\.svg)/gi) || [];
+    html.match(/\b(?:href|src|content)="\/(?:assets\/|lovable-media\/|sncf-media\/|styles\/|js\/|favicon\.svg)/gi) || [];
+  const staleLovablePhotos =
+    html.match(/(?:careers-hero-\d+\.jpg|benefits-walk\.webp|team-2026\.webp|anton\.webp)/gi) || [];
+  const sncfMediaRefs = Array.from(new Set(html.match(/\.\/sncf-media\/[^"'\s)]+/g) || []));
+  const missingSncfMedia = sncfMediaRefs.filter(
+    (rel) => !fs.existsSync(path.join(ROOT, 'public', rel.slice(2))),
+  );
 
   console.log('[build-lovable-sncf] Generated:');
   console.log(`  - ${path.relative(ROOT, OUT_HTML_PATH)} (${Buffer.byteLength(html)} bytes)`);
@@ -735,6 +805,8 @@ function main() {
   console.log(`  - Forbidden lovable/googleapis URLs: ${forbiddenUrls.length}`);
   console.log(`  - data:image/ URIs: ${dataUriMatches.length}`);
   console.log(`  - Root-absolute local paths: ${rootAbsoluteMatches.length}`);
+  console.log(`  - Stale Lovable photos: ${staleLovablePhotos.length}`);
+  console.log(`  - SNCF photos verified on disk: ${sncfMediaRefs.length - missingSncfMedia.length}/${sncfMediaRefs.length}`);
 
   if (
     inlineStyleMatches.length > 0 ||
@@ -742,7 +814,9 @@ function main() {
     inlineScriptMatches.length > 0 ||
     forbiddenUrls.length > 0 ||
     dataUriMatches.length > 0 ||
-    rootAbsoluteMatches.length > 0
+    rootAbsoluteMatches.length > 0 ||
+    staleLovablePhotos.length > 0 ||
+    missingSncfMedia.length > 0
   ) {
     console.error('[build-lovable-sncf] Audit FAILED!', {
       inlineStyleMatches: inlineStyleMatches.length,
@@ -751,6 +825,8 @@ function main() {
       forbiddenUrls: forbiddenUrls.slice(0, 5),
       dataUriMatches: dataUriMatches.length,
       rootAbsoluteMatches: rootAbsoluteMatches.slice(0, 5),
+      staleLovablePhotos: staleLovablePhotos.slice(0, 5),
+      missingSncfMedia,
     });
     process.exit(1);
   }

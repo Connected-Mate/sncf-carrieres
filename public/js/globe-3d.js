@@ -11,17 +11,34 @@ const OVERLAY_OFF_X = -6.834;
 const OVERLAY_OFF_Y = 56;
 const OX = OVERLAY_OFF_X + CX; // 305.148
 const OY = OVERLAY_OFF_Y + CY; // 368.606
-const TILT_LAT = 30;
-const TILT_RAD = TILT_LAT * DEG;
-const COS_TILT = Math.cos(TILT_RAD);
-const SIN_TILT = Math.sin(TILT_RAD);
+const REST_LAT = 30;
+const AUSTRALIA_LAT = -18;
 
 // Motion & physics constants (Lovable exact timings + fluid 360° play)
 const REST_LON = 4; // France & Western Europe centered
 const INTRO_START_LON = -62; // Atlantic / Americas -> sweeps into France
 const INTRO_DURATION_MS = 1500;
 const IDLE_SWING_DEG = 18;
+const LOCKED_SWING_DEG = 5;
 const IDLE_PERIOD_MS = 40_000;
+
+const ZONE_PRESETS = {
+  europe: {
+    lon: REST_LON,
+    lat: REST_LAT,
+    rippleHubs: ['paris', 'lyon', 'intl-belgique'],
+  },
+  americas: {
+    lon: -74,
+    lat: REST_LAT,
+    rippleHubs: ['intl-etats-unis', 'intl-canada'],
+  },
+  australia: {
+    lon: 142,
+    lat: AUSTRALIA_LAT,
+    rippleHubs: ['intl-australie'],
+  },
+};
 
 const DRAG_SAMPLE_WINDOW_MS = 100;
 const DRAG_VELOCITY_TAU_MS = 40;
@@ -197,8 +214,56 @@ const FRANCE_HUBS = [
   },
 ];
 
-// International & overseas destinations catalog
+// International & worldwide Keolis/SNCF destinations catalog
 const INTERNATIONAL_HUB_CATALOG = new Map([
+  [
+    'australie',
+    {
+      id: 'intl-australie',
+      label: 'Australie',
+      country: 'Australie',
+      lat: -33.8688,
+      lon: 151.2093,
+      focusLon: 142,
+      focusLat: AUSTRALIA_LAT,
+      flag: 'au',
+      anchor: 'top-left',
+      defaultVisible: true,
+      distant: true,
+    },
+  ],
+  [
+    'etats-unis',
+    {
+      id: 'intl-etats-unis',
+      label: 'États-Unis',
+      country: 'États-Unis',
+      lat: 42.3601,
+      lon: -71.0589,
+      focusLon: -74,
+      focusLat: REST_LAT,
+      flag: 'us',
+      anchor: 'bottom-right',
+      defaultVisible: true,
+      distant: true,
+    },
+  ],
+  [
+    'canada',
+    {
+      id: 'intl-canada',
+      label: 'Canada',
+      country: 'Canada',
+      lat: 45.5017,
+      lon: -73.5673,
+      focusLon: -74,
+      focusLat: REST_LAT,
+      flag: 'ca',
+      anchor: 'top-left',
+      defaultVisible: true,
+      distant: true,
+    },
+  ],
   [
     'belgique',
     {
@@ -207,6 +272,8 @@ const INTERNATIONAL_HUB_CATALOG = new Map([
       country: 'Belgique',
       lat: 50.8503,
       lon: 4.3517,
+      focusLon: REST_LON,
+      focusLat: REST_LAT,
       flag: 'be',
       anchor: 'top-right',
       defaultVisible: true,
@@ -214,29 +281,17 @@ const INTERNATIONAL_HUB_CATALOG = new Map([
     },
   ],
   [
-    'allemagne',
+    'pays-bas',
     {
-      id: 'intl-allemagne',
-      label: 'Francfort',
-      country: 'Allemagne',
-      lat: 50.1109,
-      lon: 8.6821,
-      flag: 'de',
-      anchor: 'right',
-      defaultVisible: true,
-      distant: false,
-    },
-  ],
-  [
-    'suisse',
-    {
-      id: 'intl-suisse',
-      label: 'Bâle · Suisse',
-      country: 'Suisse',
-      lat: 47.5596,
-      lon: 7.5886,
-      flag: 'ch',
-      anchor: 'bottom-right',
+      id: 'intl-pays-bas',
+      label: 'Pays-Bas',
+      country: 'Pays-Bas',
+      lat: 52.1561,
+      lon: 5.3878,
+      focusLon: 5,
+      focusLat: REST_LAT,
+      flag: 'nl',
+      anchor: 'top-right',
       defaultVisible: false,
       distant: false,
     },
@@ -249,10 +304,60 @@ const INTERNATIONAL_HUB_CATALOG = new Map([
       country: 'Royaume-Uni',
       lat: 51.5074,
       lon: -0.1278,
+      focusLon: 2,
+      focusLat: REST_LAT,
       flag: 'uk',
       anchor: 'top-left',
+      defaultVisible: false,
+      distant: false,
+    },
+  ],
+  [
+    'emirats-arabes-unis',
+    {
+      id: 'intl-emirats-arabes-unis',
+      label: 'Dubaï',
+      country: 'Émirats arabes unis',
+      lat: 25.2048,
+      lon: 55.2708,
+      focusLon: 44,
+      focusLat: 22,
+      flag: 'ae',
+      anchor: 'top-right',
       defaultVisible: true,
       distant: true,
+    },
+  ],
+  [
+    'allemagne',
+    {
+      id: 'intl-allemagne',
+      label: 'Francfort',
+      country: 'Allemagne',
+      lat: 50.1109,
+      lon: 8.6821,
+      focusLon: 6,
+      focusLat: REST_LAT,
+      flag: 'de',
+      anchor: 'right',
+      defaultVisible: false,
+      distant: false,
+    },
+  ],
+  [
+    'suisse',
+    {
+      id: 'intl-suisse',
+      label: 'Suisse',
+      country: 'Suisse',
+      lat: 47.5596,
+      lon: 7.5886,
+      focusLon: 6,
+      focusLat: REST_LAT,
+      flag: 'ch',
+      anchor: 'bottom-right',
+      defaultVisible: false,
+      distant: false,
     },
   ],
   [
@@ -263,10 +368,12 @@ const INTERNATIONAL_HUB_CATALOG = new Map([
       country: 'Espagne',
       lat: 40.4168,
       lon: -3.7038,
+      focusLon: REST_LON,
+      focusLat: REST_LAT,
       flag: 'es',
       anchor: 'bottom-left',
-      defaultVisible: true,
-      distant: true,
+      defaultVisible: false,
+      distant: false,
     },
   ],
   [
@@ -277,10 +384,12 @@ const INTERNATIONAL_HUB_CATALOG = new Map([
       country: 'Italie',
       lat: 45.4642,
       lon: 9.19,
+      focusLon: 7,
+      focusLat: REST_LAT,
       flag: 'it',
       anchor: 'bottom-right',
-      defaultVisible: true,
-      distant: true,
+      defaultVisible: false,
+      distant: false,
     },
   ],
   [
@@ -291,6 +400,8 @@ const INTERNATIONAL_HUB_CATALOG = new Map([
       country: 'Luxembourg',
       lat: 49.6116,
       lon: 6.1319,
+      focusLon: REST_LON,
+      focusLat: REST_LAT,
       flag: 'lu',
       anchor: 'top-right',
       defaultVisible: false,
@@ -305,9 +416,11 @@ const INTERNATIONAL_HUB_CATALOG = new Map([
       country: 'Outre-mer',
       lat: 16.265,
       lon: -61.551,
+      focusLon: -60,
+      focusLat: 20,
       flag: 'fr',
       anchor: 'right',
-      defaultVisible: true,
+      defaultVisible: false,
       distant: true,
     },
   ],
@@ -319,6 +432,8 @@ const INTERNATIONAL_HUB_CATALOG = new Map([
       country: 'International',
       lat: 50.6,
       lon: 6.6,
+      focusLon: REST_LON,
+      focusLat: REST_LAT,
       flag: 'intl',
       anchor: 'top-right',
       defaultVisible: true,
@@ -338,20 +453,23 @@ function latLonToUnit(latDeg, lonDeg) {
   return [cosLat * Math.cos(lon), cosLat * Math.sin(lon), Math.sin(lat)];
 }
 
-function makeBasis(lonDeg) {
+function makeBasis(lonDeg, latDeg = REST_LAT) {
   const lam = lonDeg * DEG;
+  const phi = latDeg * DEG;
   const cosL = Math.cos(lam);
   const sinL = Math.sin(lam);
+  const cosP = Math.cos(phi);
+  const sinP = Math.sin(phi);
   return {
-    fx: COS_TILT * cosL,
-    fy: COS_TILT * sinL,
-    fz: SIN_TILT,
+    fx: cosP * cosL,
+    fy: cosP * sinL,
+    fz: sinP,
     rx: -sinL,
     ry: cosL,
     rz: 0,
-    ux: -SIN_TILT * cosL,
-    uy: -SIN_TILT * sinL,
-    uz: COS_TILT,
+    ux: -sinP * cosL,
+    uy: -sinP * sinL,
+    uz: cosP,
   };
 }
 
@@ -413,7 +531,7 @@ function posAngleDelta(fromAngle, toAngle, anticlockwise) {
   return ((raw % TAU) + TAU) % TAU;
 }
 
-function sampleGeodesicArc(fromUnit, toUnit, steps = 40) {
+function sampleGeodesicArc(fromUnit, toUnit, steps = 52) {
   const dot = clamp(
     fromUnit[0] * toUnit[0] + fromUnit[1] * toUnit[1] + fromUnit[2] * toUnit[2],
     -1,
@@ -421,7 +539,7 @@ function sampleGeodesicArc(fromUnit, toUnit, steps = 40) {
   );
   const omega = Math.acos(dot);
   const sinOmega = Math.sin(omega);
-  const elevation = Math.max(0.14, Math.min(0.32, omega * 0.65));
+  const elevation = Math.max(0.14, Math.min(0.36, omega * 0.45));
   const samples = new Array(steps + 1);
 
   for (let i = 0; i <= steps; i += 1) {
@@ -851,6 +969,7 @@ export function createSncfGlobe({
   dragEl,
   recenterBtn,
   onSelectHub,
+  onZoneChange,
 }) {
   if (!rootEl || !canvasEl || !svgContainer || !chipsEl) {
     return null;
@@ -886,14 +1005,17 @@ export function createSncfGlobe({
   let hasEntered = false;
   let entryStartTime = 0;
 
-  // Camera longitude state (TILT_LAT = 30° fixed to match globe-sphere SVG)
+  // Dynamic camera (lon, lat): starts at +30° N (Europe/North America) and smoothly tilts to -18° S for Australia
   let lon = reducedMotion ? REST_LON : INTRO_START_LON;
+  let lat = REST_LAT;
   let mode = reducedMotion ? 'idle' : 'waiting'; // 'waiting' | 'intro' | 'idle' | 'drag' | 'inertia' | 'settled' | 'returning' | 'tween'
   let idleStartTime = 0;
   let settledTime = 0;
   let userHasInteracted = false;
+  let lockedZone = null; // null (default Europe) | 'americas' | 'australia'
+  let lastReportedZone = 'europe';
 
-  // Smooth tween (intro, recenter, or distant hub focus)
+  // Smooth (lon, lat) tween (intro, recenter, continent switcher, or hub focus)
   let tween = null;
 
   // Exact Lovable drag & velocity regression state
@@ -903,7 +1025,7 @@ export function createSncfGlobe({
   let spinVelocityDegPerSec = 0;
 
   // Hover highlight & ripple animations
-  let highlightedKey = null; // regionSlug or 'international'
+  let highlightedKey = null; // regionSlug, country slug, 'amerique-du-nord', or 'international'
   const activeRipples = new Map(); // hubId -> startTimestamp
 
   // Active hubs & DOM references
@@ -1136,7 +1258,10 @@ export function createSncfGlobe({
       });
 
       chipBtnEl.addEventListener('pointerenter', () => {
-        highlightRegion(hub.isInternational ? 'international' : hub.regionSlug, { focusGlobe: false });
+        highlightRegion(
+          hub.isInternational ? hub.intlSlug || 'international' : hub.regionSlug,
+          { focusGlobe: false },
+        );
       });
       chipBtnEl.addEventListener('pointerleave', () => {
         clearHighlight();
@@ -1167,28 +1292,52 @@ export function createSncfGlobe({
     activeRipples.set(hubId, performance.now());
   }
 
+  function reportZoneIfNeeded() {
+    if (typeof onZoneChange !== 'function') {
+      return;
+    }
+    let activeZone = 'europe';
+    if (lockedZone) {
+      activeZone = lockedZone;
+    } else if (lat < 0 || Math.abs(wrapLonDelta(lon - 142)) < 55) {
+      activeZone = 'australia';
+    } else if (Math.abs(wrapLonDelta(lon - -74)) < 52) {
+      activeZone = 'americas';
+    }
+    if (activeZone !== lastReportedZone) {
+      lastReportedZone = activeZone;
+      onZoneChange(activeZone);
+    }
+  }
+
   function updateRecenterVisibility() {
     if (!recenterBtn) {
       return;
     }
     const lonDist = Math.abs(wrapLonDelta(lon - REST_LON));
+    const latDist = Math.abs(lat - REST_LAT);
     const shouldShow =
       userHasInteracted &&
       mode !== 'idle' &&
       mode !== 'intro' &&
-      lonDist > 26;
+      !lockedZone &&
+      (lonDist > 26 || latDist > 12);
     recenterBtn.hidden = !shouldShow;
   }
 
-  function startTweenTo(targetLon, durationMs, nextMode, easingFn = easeOutCubic) {
+  function startTweenTo(targetLon, targetLat, durationMs, nextMode, easingFn = easeOutCubic) {
     const startLon = lon;
+    const startLat = lat;
     const deltaLon = wrapLonDelta(targetLon - startLon);
+    const deltaLat = targetLat - startLat;
     mode = 'tween';
     tween = {
       startTime: performance.now(),
       duration: reducedMotion ? 1 : durationMs,
       startLon,
       deltaLon,
+      startLat,
+      deltaLat,
       nextMode,
       easingFn,
     };
@@ -1201,7 +1350,13 @@ export function createSncfGlobe({
     if (highlightedKey === 'international') {
       return hub.isInternational;
     }
-    return hub.regionSlug === highlightedKey;
+    if (highlightedKey === 'amerique-du-nord' || highlightedKey === 'americas') {
+      return hub.intlSlug === 'etats-unis' || hub.intlSlug === 'canada';
+    }
+    if (highlightedKey === 'australia') {
+      return hub.intlSlug === 'australie';
+    }
+    return hub.regionSlug === highlightedKey || hub.intlSlug === highlightedKey;
   }
 
   // --------------------------------------------------------------------------
@@ -1411,13 +1566,18 @@ export function createSncfGlobe({
       const progress = clamp((now - tween.startTime) / tween.duration, 0, 1);
       const eased = tween.easingFn(progress);
       lon = tween.startLon + tween.deltaLon * eased;
+      lat = tween.startLat + tween.deltaLat * eased;
       if (progress >= 1) {
         const nextMode = tween.nextMode;
         tween = null;
         mode = nextMode;
         if (nextMode === 'idle') {
-          userHasInteracted = false;
+          if (!lockedZone) {
+            userHasInteracted = false;
+          }
           idleStartTime = now;
+        } else if (nextMode === 'settled') {
+          settledTime = now;
         }
       }
     } else if (mode === 'inertia') {
@@ -1431,37 +1591,44 @@ export function createSncfGlobe({
         settledTime = now;
       }
     } else if (mode === 'settled') {
-      if (!highlightedKey && now - settledTime >= AUTO_RETURN_DELAY_MS) {
+      if (!highlightedKey && !lockedZone && now - settledTime >= AUTO_RETURN_DELAY_MS) {
         mode = 'returning';
       }
     } else if (mode === 'returning') {
-      if (highlightedKey) {
+      if (highlightedKey || lockedZone) {
         mode = 'settled';
         settledTime = now;
       } else {
-        const delta = wrapLonDelta(REST_LON - lon);
-        if (Math.abs(delta) < 0.08) {
+        const deltaLon = wrapLonDelta(REST_LON - lon);
+        const deltaLat = REST_LAT - lat;
+        if (Math.abs(deltaLon) < 0.08 && Math.abs(deltaLat) < 0.08) {
           lon = REST_LON;
+          lat = REST_LAT;
           userHasInteracted = false;
           idleStartTime = now;
           mode = 'idle';
         } else {
           const factor = 1 - Math.exp(-dtMs / AUTO_RETURN_TAU_MS);
-          lon += delta * factor;
+          lon += deltaLon * factor;
+          lat += deltaLat * factor;
         }
       }
     } else if (mode === 'idle' && !reducedMotion && hasEntered && !highlightedKey) {
       const idleElapsed = now - idleStartTime;
-      lon = REST_LON + Math.sin((idleElapsed / IDLE_PERIOD_MS) * TAU) * IDLE_SWING_DEG;
+      const preset = lockedZone ? ZONE_PRESETS[lockedZone] : null;
+      const baseLon = preset ? preset.lon : REST_LON;
+      const swing = preset ? LOCKED_SWING_DEG : IDLE_SWING_DEG;
+      lon = baseLon + Math.sin((idleElapsed / IDLE_PERIOD_MS) * TAU) * swing;
     }
 
-    const basis = makeBasis(lon);
+    const basis = makeBasis(lon, lat);
     if (landRings.length > 0) {
       const path = buildLandPath(landRings, basis);
       drawLand(path, canvasPixelSize);
     }
     renderOverlay(now, basis);
     updateRecenterVisibility();
+    reportZoneIfNeeded();
 
     rafId = window.requestAnimationFrame(stepFrame);
   }
@@ -1474,7 +1641,7 @@ export function createSncfGlobe({
   }
 
   function renderSingleFrame() {
-    const basis = makeBasis(lon);
+    const basis = makeBasis(lon, lat);
     if (landRings.length > 0) {
       const path = buildLandPath(landRings, basis);
       drawLand(path, canvasPixelSize);
@@ -1492,11 +1659,13 @@ export function createSncfGlobe({
 
     if (reducedMotion) {
       lon = REST_LON;
+      lat = REST_LAT;
       mode = 'idle';
       idleStartTime = entryStartTime;
     } else {
       lon = INTRO_START_LON;
-      startTweenTo(REST_LON, INTRO_DURATION_MS, 'idle', easeOutQuint);
+      lat = REST_LAT;
+      startTweenTo(REST_LON, REST_LAT, INTRO_DURATION_MS, 'idle', easeOutQuint);
       window.setTimeout(() => {
         triggerRipple('paris');
       }, ORIGIN_RIPPLE_DELAY_MS);
@@ -1515,8 +1684,9 @@ export function createSncfGlobe({
     const ny = clamp(-((clientY - (rect.top + screenRadius)) / screenRadius), -0.95, 0.95);
     const r2 = nx * nx + ny * ny;
     const nz = Math.sqrt(Math.max(0.04, 1 - Math.min(0.96, r2)));
-    // Exact derivative |d(screenX)/d(lon)| = nz*cos(TILT) - ny*sin(TILT)
-    const gain = Math.max(0.32, nz * COS_TILT - ny * SIN_TILT);
+    const phi = lat * DEG;
+    // Exact derivative |d(screenX)/d(lon)| = nz*cos(lat) - ny*sin(lat)
+    const gain = Math.max(0.32, nz * Math.cos(phi) - ny * Math.sin(phi));
     return -(dxPx / screenRadius) / gain / DEG;
   }
 
@@ -1592,6 +1762,7 @@ export function createSncfGlobe({
 
       mode = 'drag';
       tween = null;
+      lockedZone = null;
       userHasInteracted = true;
       spinVelocityDegPerSec = 0;
       activePointerId = event.pointerId;
@@ -1668,10 +1839,88 @@ export function createSncfGlobe({
   }
 
   function recenter() {
+    lockedZone = null;
     spinVelocityDegPerSec = 0;
-    startTweenTo(REST_LON, RECENTER_TWEEN_MS, 'idle', easeOutCubic);
+    startTweenTo(REST_LON, REST_LAT, RECENTER_TWEEN_MS, 'idle', easeOutCubic);
     triggerRipple('paris');
+    reportZoneIfNeeded();
     ensureRunning();
+  }
+
+  function focusZone(zoneKey) {
+    if (!hasEntered) {
+      hasEntered = true;
+      rootEl.setAttribute('data-entered', '');
+    }
+    entryStartTime = Math.min(entryStartTime || performance.now(), performance.now() - 2200);
+
+    const key = String(zoneKey || 'europe').toLowerCase();
+    spinVelocityDegPerSec = 0;
+
+    if (key === 'europe' || key === 'france') {
+      lockedZone = null;
+      userHasInteracted = false;
+      startTweenTo(REST_LON, REST_LAT, 860, 'idle', easeOutCubic);
+      for (const id of ZONE_PRESETS.europe.rippleHubs) {
+        if (hubNodes.has(id)) {
+          triggerRipple(id);
+        }
+      }
+      reportZoneIfNeeded();
+      ensureRunning();
+      return;
+    }
+
+    if (key === 'americas' || key === 'amerique-du-nord') {
+      lockedZone = 'americas';
+      userHasInteracted = true;
+      startTweenTo(ZONE_PRESETS.americas.lon, ZONE_PRESETS.americas.lat, 920, 'idle', easeOutCubic);
+      for (const id of ZONE_PRESETS.americas.rippleHubs) {
+        if (hubNodes.has(id)) {
+          triggerRipple(id);
+        }
+      }
+      reportZoneIfNeeded();
+      ensureRunning();
+      return;
+    }
+
+    if (key === 'australia' || key === 'australie') {
+      lockedZone = 'australia';
+      userHasInteracted = true;
+      startTweenTo(ZONE_PRESETS.australia.lon, ZONE_PRESETS.australia.lat, 1050, 'idle', easeOutCubic);
+      for (const id of ZONE_PRESETS.australia.rippleHubs) {
+        if (hubNodes.has(id)) {
+          triggerRipple(id);
+        }
+      }
+      reportZoneIfNeeded();
+      ensureRunning();
+      return;
+    }
+
+    // Specific country or French region slug
+    let targetHub = null;
+    for (const node of hubNodes.values()) {
+      if (node.hub.intlSlug === key || node.hub.regionSlug === key || node.hub.id === key) {
+        targetHub = node.hub;
+        break;
+      }
+    }
+    const catalogFallback = INTERNATIONAL_HUB_CATALOG.get(key);
+    const hubRef = targetHub || catalogFallback;
+    if (hubRef) {
+      const targetLon = hubRef.focusLon ?? hubRef.lon;
+      const targetLat = hubRef.focusLat ?? REST_LAT;
+      lockedZone = targetLat < 0 ? 'australia' : Math.abs(wrapLonDelta(targetLon - -74)) < 50 ? 'americas' : null;
+      userHasInteracted = lockedZone !== null;
+      startTweenTo(targetLon, targetLat, 920, 'idle', easeOutCubic);
+      if (targetHub) {
+        triggerRipple(targetHub.id);
+      }
+      reportZoneIfNeeded();
+      ensureRunning();
+    }
   }
 
   function highlightRegion(slug, { focusGlobe = true } = {}) {
@@ -1690,12 +1939,34 @@ export function createSncfGlobe({
       }
     }
 
-    if (focusGlobe && firstMatch && mode !== 'drag') {
-      const lonDist = Math.abs(wrapLonDelta(lon - firstMatch.lon));
-      if (lonDist > 34) {
-        spinVelocityDegPerSec = 0;
-        startTweenTo(firstMatch.lon, 680, 'settled', easeOutCubic);
-        settledTime = performance.now();
+    if (focusGlobe && mode !== 'drag') {
+      let targetLon = null;
+      let targetLat = null;
+
+      if (highlightedKey === 'australie' || highlightedKey === 'australia') {
+        targetLon = ZONE_PRESETS.australia.lon;
+        targetLat = ZONE_PRESETS.australia.lat;
+      } else if (highlightedKey === 'amerique-du-nord' || highlightedKey === 'americas') {
+        targetLon = ZONE_PRESETS.americas.lon;
+        targetLat = ZONE_PRESETS.americas.lat;
+      } else if (highlightedKey === 'international') {
+        // Keep current hemisphere or gently center Europe-Atlantic if far away
+        targetLon = REST_LON;
+        targetLat = REST_LAT;
+      } else if (firstMatch) {
+        targetLon = firstMatch.focusLon ?? firstMatch.lon;
+        targetLat = firstMatch.focusLat ?? REST_LAT;
+      }
+
+      if (targetLon !== null && targetLat !== null) {
+        const lonDist = Math.abs(wrapLonDelta(lon - targetLon));
+        const latDist = Math.abs(lat - targetLat);
+        if (lonDist > 28 || latDist > 10) {
+          spinVelocityDegPerSec = 0;
+          lockedZone = null;
+          startTweenTo(targetLon, targetLat, 780, 'settled', easeOutCubic);
+          settledTime = performance.now();
+        }
       }
     }
     ensureRunning();
@@ -1809,6 +2080,7 @@ export function createSncfGlobe({
     setData,
     highlightRegion,
     clearHighlight,
+    focusZone,
     recenter,
     triggerRipple,
   };

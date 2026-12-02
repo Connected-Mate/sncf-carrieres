@@ -3,13 +3,12 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { defaultSncfClient, normalizeLookupKey } from './sncf-client.mjs';
+import { defaultSncfClient, normalizeLookupKey, OFFER_ID_REGEX, slugify } from './sncf-client.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DEFAULT_PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
 
-const OFFER_ID_REGEX = /^\d{1,12}$/;
 const DEFAULT_REFRESH_COOLDOWN_MS = 30_000;
 const MAX_REFRESH_BODY_BYTES = 4096;
 const MAX_QUERY_LEN = 200;
@@ -85,7 +84,9 @@ function hasPathTraversalPattern(rawPath) {
 function filterJobs(jobs, searchParams) {
   const rawQ = (searchParams.get('q') || '').slice(0, MAX_QUERY_LEN).trim();
   const sector = normalizeLookupKey((searchParams.get('sector') || '').slice(0, 120));
-  const region = normalizeLookupKey((searchParams.get('region') || '').slice(0, 120));
+  const rawRegion = (searchParams.get('region') || '').slice(0, 120);
+  const region = normalizeLookupKey(rawRegion);
+  const regionSlugParam = region ? slugify(rawRegion) : '';
   const contract = normalizeLookupKey((searchParams.get('contract') || '').slice(0, 80));
   const company = normalizeLookupKey((searchParams.get('company') || '').slice(0, 120));
 
@@ -104,8 +105,22 @@ function filterJobs(jobs, searchParams) {
         if (job.isInternational !== true) {
           return false;
         }
-      } else if (job.regionSlug !== region && normalizeLookupKey(job.region) !== region) {
-        return false;
+      } else {
+        const matchesRegion =
+          job.regionSlug === region ||
+          job.regionSlug === regionSlugParam ||
+          normalizeLookupKey(job.region) === region ||
+          (job.country &&
+            (slugify(job.country) === regionSlugParam ||
+              normalizeLookupKey(job.country) === region)) ||
+          (Array.isArray(job.internationalDestinations) &&
+            job.internationalDestinations.some(
+              (dest) =>
+                slugify(dest) === regionSlugParam || normalizeLookupKey(dest) === region,
+            ));
+        if (!matchesRegion) {
+          return false;
+        }
       }
     }
     if (contract && job.contractSlug !== contract && normalizeLookupKey(job.contract) !== contract) {
@@ -119,7 +134,7 @@ function filterJobs(jobs, searchParams) {
         ? job.internationalDestinations.join(' ')
         : '';
       const haystack = normalizeLookupKey(
-        `${job.title} ${job.city} ${job.location} ${job.region} ${job.companyLabel} ${job.sector} ${job.sectorShort} ${job.job} ${job.contract} ${job.entity} ${intlText} ${job.isInternational ? 'international transfrontalier' : ''}`,
+        `${job.title} ${job.city} ${job.location} ${job.country || ''} ${job.region} ${job.companyLabel} ${job.sector} ${job.sectorShort} ${job.job} ${job.contract} ${job.entity} ${job.summary || ''} ${intlText} ${job.isInternational ? 'international transfrontalier' : ''}`,
       );
       for (const term of queryTerms) {
         if (!haystack.includes(term)) {
